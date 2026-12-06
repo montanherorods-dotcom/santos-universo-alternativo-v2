@@ -152,7 +152,7 @@ function EditTransferModal({ record, onClose }: { record: TransferRecord; onClos
 
 function TransferOutModal({ season, semester, onClose }: { season: number; semester: Semester; onClose: () => void }) {
   const { s, replace } = useSim();
-  const roster = season === s.season ? s.players : historicalRoster(s, season);
+  const roster = season === s.season ? s.players : [...new Map([...historicalRoster(s, season), ...historicalRoster(s, season - 1), ...s.players, ...(s.exPlayers ?? [])].map((p) => [p.id, p])).values()].sort((a, b) => a.name.localeCompare(b.name));
   const [playerId, setPlayerId] = useState(roster[0]?.id ?? "");
   const [club, setClub] = useState("");
   const [loan, setLoan] = useState(false);
