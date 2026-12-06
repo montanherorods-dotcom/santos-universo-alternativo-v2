@@ -1,9 +1,39 @@
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { ARG_POOL, CONMEBOL_COUNTRY_POOLS, PAULISTA_A2_SUGGESTIONS, STATE_REPS_2000 } from "@/sim/data";
 import { COMP_NAMES, LAST_DATE, computeTransition, newSeason, nextParticipants, seasonFinished, type NewSeasonInput, type Comp, type ContinentalSlot, type State, type Transition } from "@/sim/engine";
 import { useSim } from "@/sim/store";
 import { CountryBadge } from "./CountryBadge";
 import { RatingsEditor } from "./RatingsEditor";
+
+interface TransitionDraft {
+  up: string[];
+  reps: { uf: string; team: string }[];
+  europe: string;
+  libSlots: ContinentalSlot[];
+  merSlots: ContinentalSlot[];
+  merPreSlots: ContinentalSlot[];
+}
+
+function loadDraft(key: string): TransitionDraft | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<TransitionDraft>;
+    if (
+      Array.isArray(parsed.up) &&
+      Array.isArray(parsed.reps) &&
+      typeof parsed.europe === "string" &&
+      Array.isArray(parsed.libSlots) &&
+      Array.isArray(parsed.merSlots) &&
+      Array.isArray(parsed.merPreSlots)
+    ) {
+      return parsed as TransitionDraft;
+    }
+  } catch {
+    // Ignora rascunho inválido
+  }
+  return null;
+}
 
 function SlotEditor({
   title,
@@ -63,14 +93,41 @@ function SlotEditor({
 
 function TransitionForm({ s, t }: { s: State; t: Transition }) {
   const { replace } = useSim();
-  const [up, setUp] = useState<string[]>(() =>
-    PAULISTA_A2_SUGGESTIONS.filter((x) => !s.participants.pau.includes(x)).slice(0, 2),
-  );
-  const [reps, setReps] = useState(() => s.participants.scReps.map((r) => ({ ...r })));
-  const [europe, setEurope] = useState(s.participants.europe);
-  const [libSlots, setLibSlots] = useState<ContinentalSlot[]>(() => t.libSlots.map((x) => ({ ...x })));
-  const [merSlots, setMerSlots] = useState<ContinentalSlot[]>(() => t.merSlots.map((x) => ({ ...x })));
-  const [merPreSlots, setMerPreSlots] = useState<ContinentalSlot[]>(() => t.merPreSlots.map((x) => ({ ...x })));
+  const draftKey = `santos-sim-transition-draft-${s.season}`;
+
+  const defaultUp = () => PAULISTA_A2_SUGGESTIONS.filter((x) => !s.participants.pau.includes(x)).slice(0, 2);
+  const defaultReps = () => s.participants.scReps.map((r) => ({ ...r }));
+  const defaultEurope = () => s.participants.europe;
+  const defaultLibSlots = () => t.libSlots.map((x) => ({ ...x }));
+  const defaultMerSlots = () => t.merSlots.map((x) => ({ ...x }));
+  const defaultMerPreSlots = () => t.merPreSlots.map((x) => ({ ...x }));
+
+  const [up, setUp] = useState<string[]>(() => loadDraft(draftKey)?.up ?? defaultUp());
+  const [reps, setReps] = useState(() => loadDraft(draftKey)?.reps ?? defaultReps());
+  const [europe, setEurope] = useState(() => loadDraft(draftKey)?.europe ?? defaultEurope());
+  const [libSlots, setLibSlots] = useState<ContinentalSlot[]>(() => loadDraft(draftKey)?.libSlots ?? defaultLibSlots());
+  const [merSlots, setMerSlots] = useState<ContinentalSlot[]>(() => loadDraft(draftKey)?.merSlots ?? defaultMerSlots());
+  const [merPreSlots, setMerPreSlots] = useState<ContinentalSlot[]>(() => loadDraft(draftKey)?.merPreSlots ?? defaultMerPreSlots());
+
+  useEffect(() => {
+    try {
+      const draft: TransitionDraft = { up, reps, europe, libSlots, merSlots, merPreSlots };
+      localStorage.setItem(draftKey, JSON.stringify(draft));
+    } catch {
+      // Ignora erro de quota do localStorage
+    }
+  }, [draftKey, up, reps, europe, libSlots, merSlots, merPreSlots]);
+
+  const resetDraft = () => {
+    if (!confirm("Descartar alterações desta tela e restaurar os valores automáticos?")) return;
+    localStorage.removeItem(draftKey);
+    setUp(defaultUp());
+    setReps(defaultReps());
+    setEurope(defaultEurope());
+    setLibSlots(defaultLibSlots());
+    setMerSlots(defaultMerSlots());
+    setMerPreSlots(defaultMerPreSlots());
+  };
 
   const updateSlot = (setter: Dispatch<SetStateAction<ContinentalSlot[]>>, idx: number, team: string) =>
     setter((prev) => prev.map((x, i) => (i === idx ? { ...x, team } : x)));
@@ -103,11 +160,21 @@ function TransitionForm({ s, t }: { s: State; t: Transition }) {
 
   const submit = () => {
     if (!confirm("Encerrar a temporada e gerar o próximo ano?")) return;
+    localStorage.removeItem(draftKey);
     replace(newSeason(s, input));
   };
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-gold bg-gold-soft px-3 py-2 text-xs">
+        <span className="font-semibold text-gold-deep">
+          Salvamento automático ativo: suas edições desta virada ficam salvas mesmo se a página atualizar.
+        </span>
+        <button type="button" className="btn text-xs" onClick={resetDraft}>
+          Restaurar Padrão
+        </button>
+      </div>
+
       <datalist id="pool-ARG">
         {ARG_POOL.map((c) => <option key={c} value={c} />)}
       </datalist>
@@ -165,37 +232,3 @@ function TransitionForm({ s, t }: { s: State; t: Transition }) {
 
       <button className="btn btn-gold w-full" disabled={invalid} onClick={submit}>
         Encerrar Temporada e Gerar Próximo Ano
-      </button>
-    </div>
-  );
-}
-
-export function SeasonTab() {
-  const { s } = useSim();
-  const done = seasonFinished(s);
-  const t = done ? computeTransition(s) : null;
-  const List = ({ title, items }: { title: string; items: string[] }) => (
-    <div className="panel p-3"><p className="mb-1 text-xs font-semibold uppercase text-gold-deep">{title}</p><p className="text-sm">{items.join(", ") || "—"}</p></div>
-  );
-  return (
-    <div className="space-y-4">
-      <h2 className="text-2xl uppercase">Virada de Temporada {s.season} → {s.season + 1}</h2>
-      {!done && <p className="panel p-4 text-sm">A temporada termina na Data {LAST_DATE}. Datas liberadas: {s.revealed}/{LAST_DATE}.</p>}
-      {t && (
-        <>
-          <div className="grid gap-2 md:grid-cols-3">
-            {(Object.entries(t.champs) as [Comp, string][]).map(([c, w]) => <List key={c} title={`Campeão ${COMP_NAMES[c]}`} items={[w]} />)}
-          </div>
-          <div className="grid gap-2 md:grid-cols-2">
-            <List title="Caem do Paulista" items={t.relPau} />
-            <List title="Caem da Série A" items={t.relA} />
-            <List title="Sobem da Série B" items={t.upB} />
-            <List title="Caem da Série B" items={t.relB} />
-            <List title="Sobem da Série C" items={t.upC} />
-          </div>
-          <TransitionForm key={`${s.season}-${s.revealed}`} s={s} t={t} />
-        </>
-      )}
-    </div>
-  );
-}
