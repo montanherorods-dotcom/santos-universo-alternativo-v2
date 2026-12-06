@@ -18,34 +18,15 @@ function loadDraft(key: string): TransitionDraft | null {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<TransitionDraft>;
-    if (
-      Array.isArray(parsed.up) &&
-      Array.isArray(parsed.reps) &&
-      typeof parsed.europe === "string" &&
-      Array.isArray(parsed.libSlots) &&
-      Array.isArray(parsed.merSlots) &&
-      Array.isArray(parsed.merPreSlots)
-    ) {
-      return parsed as TransitionDraft;
+    const p = JSON.parse(raw) as Partial<TransitionDraft>;
+    if (Array.isArray(p.up) && Array.isArray(p.reps) && typeof p.europe === "string" && Array.isArray(p.libSlots) && Array.isArray(p.merSlots) && Array.isArray(p.merPreSlots)) {
+      return p as TransitionDraft;
     }
-  } catch {
-    // Ignora rascunho inválido
-  }
+  } catch {}
   return null;
 }
 
-function SlotEditor({
-  title,
-  subtitle,
-  slots,
-  onChange,
-}: {
-  title: string;
-  subtitle: string;
-  slots: ContinentalSlot[];
-  onChange: (idx: number, team: string) => void;
-}) {
+function SlotEditor({ title, subtitle, slots, onChange }: { title: string; subtitle: string; slots: ContinentalSlot[]; onChange: (idx: number, team: string) => void }) {
   const autoSlots = slots.map((slot, idx) => ({ slot, idx })).filter((x) => x.slot.auto);
   const manualSlots = slots.map((slot, idx) => ({ slot, idx })).filter((x) => !x.slot.auto);
   return (
@@ -68,24 +49,15 @@ function SlotEditor({
         </div>
       )}
       <div className="grid gap-2 sm:grid-cols-2">
-        {manualSlots.map(({ slot, idx }) => {
-          const listId = `pool-${slot.country}`;
-          return (
-            <label key={idx} className="flex flex-col gap-1 text-xs">
-              <span className="flex items-center gap-1.5 font-semibold text-muted-foreground">
-                <CountryBadge country={slot.country} />
-                <span>{slot.label}</span>
-              </span>
-              <input
-                className="field text-sm"
-                list={listId}
-                aria-label={`${title} - ${slot.label}`}
-                value={slot.team}
-                onChange={(e) => onChange(idx, e.target.value)}
-              />
-            </label>
-          );
-        })}
+        {manualSlots.map(({ slot, idx }) => (
+          <label key={idx} className="flex flex-col gap-1 text-xs">
+            <span className="flex items-center gap-1.5 font-semibold text-muted-foreground">
+              <CountryBadge country={slot.country} />
+              <span>{slot.label}</span>
+            </span>
+            <input className="field text-sm" list={"pool-" + slot.country} value={slot.team} onChange={(e) => onChange(idx, e.target.value)} />
+          </label>
+        ))}
       </div>
     </section>
   );
@@ -93,59 +65,44 @@ function SlotEditor({
 
 function TransitionForm({ s, t }: { s: State; t: Transition }) {
   const { replace } = useSim();
-  const draftKey = `santos-sim-transition-draft-${s.season}`;
-
+  const draftKey = "santos-sim-transition-draft-" + s.season;
   const defaultUp = () => PAULISTA_A2_SUGGESTIONS.filter((x) => !s.participants.pau.includes(x)).slice(0, 2);
   const defaultReps = () => s.participants.scReps.map((r) => ({ ...r }));
-  const defaultEurope = () => s.participants.europe;
-  const defaultLibSlots = () => t.libSlots.map((x) => ({ ...x }));
-  const defaultMerSlots = () => t.merSlots.map((x) => ({ ...x }));
-  const defaultMerPreSlots = () => t.merPreSlots.map((x) => ({ ...x }));
 
   const [up, setUp] = useState<string[]>(() => loadDraft(draftKey)?.up ?? defaultUp());
   const [reps, setReps] = useState(() => loadDraft(draftKey)?.reps ?? defaultReps());
-  const [europe, setEurope] = useState(() => loadDraft(draftKey)?.europe ?? defaultEurope());
-  const [libSlots, setLibSlots] = useState<ContinentalSlot[]>(() => loadDraft(draftKey)?.libSlots ?? defaultLibSlots());
-  const [merSlots, setMerSlots] = useState<ContinentalSlot[]>(() => loadDraft(draftKey)?.merSlots ?? defaultMerSlots());
-  const [merPreSlots, setMerPreSlots] = useState<ContinentalSlot[]>(() => loadDraft(draftKey)?.merPreSlots ?? defaultMerPreSlots());
+  const [europe, setEurope] = useState(() => loadDraft(draftKey)?.europe ?? s.participants.europe);
+  const [libSlots, setLibSlots] = useState<ContinentalSlot[]>(() => loadDraft(draftKey)?.libSlots ?? t.libSlots.map((x) => ({ ...x })));
+  const [merSlots, setMerSlots] = useState<ContinentalSlot[]>(() => loadDraft(draftKey)?.merSlots ?? t.merSlots.map((x) => ({ ...x })));
+  const [merPreSlots, setMerPreSlots] = useState<ContinentalSlot[]>(() => loadDraft(draftKey)?.merPreSlots ?? t.merPreSlots.map((x) => ({ ...x })));
 
   useEffect(() => {
     try {
-      const draft: TransitionDraft = { up, reps, europe, libSlots, merSlots, merPreSlots };
-      localStorage.setItem(draftKey, JSON.stringify(draft));
-    } catch {
-      // Ignora erro de quota do localStorage
-    }
+      localStorage.setItem(draftKey, JSON.stringify({ up, reps, europe, libSlots, merSlots, merPreSlots }));
+    } catch {}
   }, [draftKey, up, reps, europe, libSlots, merSlots, merPreSlots]);
 
   const resetDraft = () => {
-    if (!confirm("Descartar alterações desta tela e restaurar os valores automáticos?")) return;
+    if (!confirm("Restaurar os valores automáticos desta virada?")) return;
     localStorage.removeItem(draftKey);
     setUp(defaultUp());
     setReps(defaultReps());
-    setEurope(defaultEurope());
-    setLibSlots(defaultLibSlots());
-    setMerSlots(defaultMerSlots());
-    setMerPreSlots(defaultMerPreSlots());
+    setEurope(s.participants.europe);
+    setLibSlots(t.libSlots.map((x) => ({ ...x })));
+    setMerSlots(t.merSlots.map((x) => ({ ...x })));
+    setMerPreSlots(t.merPreSlots.map((x) => ({ ...x })));
   };
 
   const updateSlot = (setter: Dispatch<SetStateAction<ContinentalSlot[]>>, idx: number, team: string) =>
     setter((prev) => prev.map((x, i) => (i === idx ? { ...x, team } : x)));
 
   const allContinental = [...libSlots, ...merSlots, ...merPreSlots].map((x) => x.team.trim());
-  const hasEmptyContinental = allContinental.some((x) => !x);
   const hasDuplicates = new Set(allContinental.map((x) => x.toLowerCase())).size !== allContinental.length;
-  const invalid =
-    up.some((x) => !x.trim()) ||
-    reps.some((r) => !r.team.trim()) ||
-    !europe.trim() ||
-    hasEmptyContinental ||
-    hasDuplicates;
+  const invalid = up.some((x) => !x.trim()) || reps.some((r) => !r.team.trim()) || !europe.trim() || allContinental.some((x) => !x) || hasDuplicates;
 
   const teamCountries: Record<string, string> = {};
   for (const slot of [...libSlots, ...merSlots, ...merPreSlots]) {
-    const name = slot.team.trim();
-    if (name) teamCountries[name] = slot.country;
+    if (slot.team.trim()) teamCountries[slot.team.trim()] = slot.country;
   }
   const input: NewSeasonInput = {
     paulistaUp: up.map((x) => x.trim()),
@@ -167,44 +124,16 @@ function TransitionForm({ s, t }: { s: State; t: Transition }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-gold bg-gold-soft px-3 py-2 text-xs">
-        <span className="font-semibold text-gold-deep">
-          Salvamento automático ativo: suas edições desta virada ficam salvas mesmo se a página atualizar.
-        </span>
-        <button type="button" className="btn text-xs" onClick={resetDraft}>
-          Restaurar Padrão
-        </button>
+        <span className="font-semibold text-gold-deep">Auto-save ativo: suas edições desta tela ficam salvas mesmo se atualizar a página.</span>
+        <button type="button" className="btn text-xs" onClick={resetDraft}>Restaurar Padrão</button>
       </div>
-
-      <datalist id="pool-ARG">
-        {ARG_POOL.map((c) => <option key={c} value={c} />)}
-      </datalist>
+      <datalist id="pool-ARG">{ARG_POOL.map((c) => <option key={c} value={c} />)}</datalist>
       {Object.entries(CONMEBOL_COUNTRY_POOLS).map(([code, list]) => (
-        <datalist key={code} id={`pool-${code}`}>
-          {list.map((c) => <option key={c} value={c} />)}
-        </datalist>
+        <datalist key={code} id={"pool-" + code}>{list.map((c) => <option key={c} value={c} />)}</datalist>
       ))}
-
-      <SlotEditor
-        title={`Libertadores ${s.season + 1} · 16 vagas`}
-        subtitle="Classificados automáticos (campeões e Brasil) já preenchidos; edite os clubes estrangeiros conforme o país indicado."
-        slots={libSlots}
-        onChange={(idx, team) => updateSlot(setLibSlots, idx, team)}
-      />
-
-      <SlotEditor
-        title={`Mercosul ${s.season + 1} · Diretos nos Grupos (12 vagas)`}
-        subtitle="2 representantes do Brasil preenchidos automaticamente + 10 estrangeiros diretos (2 ARG + 8 países)."
-        slots={merSlots}
-        onChange={(idx, team) => updateSlot(setMerSlots, idx, team)}
-      />
-
-      <SlotEditor
-        title={`Mercosul ${s.season + 1} · Fase Preliminar (8 vagas)`}
-        subtitle="1 representante obrigatório de cada um dos 8 países fora Brasil e Argentina (incluindo Uruguai)."
-        slots={merPreSlots}
-        onChange={(idx, team) => updateSlot(setMerPreSlots, idx, team)}
-      />
-
+      <SlotEditor title={"Libertadores " + (s.season + 1) + " · 16 vagas"} subtitle="Classificados automáticos já preenchidos; edite os estrangeiros conforme o país." slots={libSlots} onChange={(idx, team) => updateSlot(setLibSlots, idx, team)} />
+      <SlotEditor title={"Mercosul " + (s.season + 1) + " · Diretos nos Grupos (12 vagas)"} subtitle="2 do Brasil automáticos + 10 estrangeiros diretos (2 ARG + 8 países)." slots={merSlots} onChange={(idx, team) => updateSlot(setMerSlots, idx, team)} />
+      <SlotEditor title={"Mercosul " + (s.season + 1) + " · Fase Preliminar (8 vagas)"} subtitle="1 representante obrigatório de cada um dos 8 países fora Brasil e Argentina." slots={merPreSlots} onChange={(idx, team) => updateSlot(setMerPreSlots, idx, team)} />
       <section className="panel space-y-3 p-3">
         <h3 className="uppercase">Promovidos da A2 Paulista</h3>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -221,14 +150,39 @@ function TransitionForm({ s, t }: { s: State; t: Transition }) {
           ))}
         </div>
       </section>
-
-      {hasDuplicates && (
-        <p className="rounded-md border border-destructive bg-destructive/10 p-3 text-sm font-semibold text-destructive">
-          Há clubes repetidos entre as vagas da Libertadores e Mercosul. Ajuste os nomes para continuar.
-        </p>
-      )}
-
+      {hasDuplicates && <p className="rounded-md border border-destructive bg-destructive/10 p-3 text-sm font-semibold text-destructive">Há clubes repetidos entre Libertadores e Mercosul.</p>}
       <RatingsEditor preview={preview} />
+      <button className="btn btn-gold w-full" disabled={invalid} onClick={submit}>Encerrar Temporada e Gerar Próximo Ano</button>
+    </div>
+  );
+}
 
-      <button className="btn btn-gold w-full" disabled={invalid} onClick={submit}>
-        Encerrar Temporada e Gerar Próximo Ano
+export function SeasonTab() {
+  const { s } = useSim();
+  const done = seasonFinished(s);
+  const t = done ? computeTransition(s) : null;
+  const List = ({ title, items }: { title: string; items: string[] }) => (
+    <div className="panel p-3"><p className="mb-1 text-xs font-semibold uppercase text-gold-deep">{title}</p><p className="text-sm">{items.join(", ") || "—"}</p></div>
+  );
+  return (
+    <div className="space-y-4">
+      <h2 className="text-2xl uppercase">Virada de Temporada {s.season} → {s.season + 1}</h2>
+      {!done && <p className="panel p-4 text-sm">A temporada termina na Data {LAST_DATE}. Datas liberadas: {s.revealed}/{LAST_DATE}.</p>}
+      {t && (
+        <>
+          <div className="grid gap-2 md:grid-cols-3">
+            {(Object.entries(t.champs) as [Comp, string][]).map(([c, w]) => <List key={c} title={"Campeão " + COMP_NAMES[c]} items={[w]} />)}
+          </div>
+          <div className="grid gap-2 md:grid-cols-2">
+            <List title="Caem do Paulista" items={t.relPau} />
+            <List title="Caem da Série A" items={t.relA} />
+            <List title="Sobem da Série B" items={t.upB} />
+            <List title="Caem da Série B" items={t.relB} />
+            <List title="Sobem da Série C" items={t.upC} />
+          </div>
+          <TransitionForm key={s.season + "-" + s.revealed} s={s} t={t} />
+        </>
+      )}
+    </div>
+  );
+}
