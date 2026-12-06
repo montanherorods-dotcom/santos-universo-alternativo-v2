@@ -18,6 +18,9 @@
     "shell-quote": ">=1.11.0"
   },
   "dependencies": {
+     "papaparse": "^5.4.1",
+ "@types/papaparse": "^5.3.14",
+
     "@hookform/resolvers": "^5.2.2",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
