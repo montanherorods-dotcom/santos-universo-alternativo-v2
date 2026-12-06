@@ -3,11 +3,11 @@ import {
   LIB_EXTRA_BY_COUNTRY, MER_2000, PAULISTA_2000, REAL_2000, REAL_DIV_2000, SANTOS, SERIE_A_2000,
   SERIE_B_2000, SERIE_C_RELEG_2000, STATE_REPS_2000, TITLE_YEARS_2000, initialRatings, type StateRep,
 } from "./data";
-import historicalRecovery from "./historical-recovery.json";
+import historicalRecovery from "./historical-recovery.json"; import { advanceStateFixtures, computeAutoSerieCReps, ensureStateLeagues, generateStateFixtures, stateChampion, stateRelegated, suggestStatePromotions } from "./estaduais";
 
-export type Comp = "PAU" | "LIB" | "MER" | "CDB" | "SA" | "SB" | "SC" | "MUN" | "REC";
+export type Comp = "PAU" | "EST" | "LIB" | "MER" | "CDB" | "SA" | "SB" | "SC" | "MUN" | "REC";
 export const COMP_NAMES: Record<Comp, string> = {
-  PAU: "Paulista", LIB: "Libertadores", MER: "Mercosul", CDB: "Copa do Brasil", SA: "Série A",
+  PAU: "Paulista", EST: "Estaduais", LIB: "Libertadores", MER: "Mercosul", CDB: "Copa do Brasil", SA: "Série A",
   SB: "Série B", SC: "Série C", MUN: "Mundial", REC: "Recopa do Brasil",
 };
 export const STAGE_NAMES: Record<string, string> = {
@@ -26,7 +26,7 @@ export const SEMESTER_META: Record<Semester, { label: string; title: string; com
   1: {
     label: "1º Semestre",
     title: "Estadual e Copas",
-    comps: ["PAU", "CDB", "LIB", "MER"],
+    comps: ["PAU", "EST", "CDB", "LIB", "MER"],
     description: "Campeonato Paulista, Copa do Brasil, Copa Libertadores e Copa Mercosul",
   },
   2: {
@@ -78,7 +78,7 @@ export const PLAYER_STATUS = { available: "Disponível", suspended: "Suspenso", 
 export const REPORT_GROUPS = ["Titulares", "Reservas que entraram", "Banco não utilizado", "Disponíveis não relacionados", "Suspensos", "Lesionados", "Afastados"] as const;
 export type TimedStatus = "injured" | "unavailable";
 
-const COMP_KEYS: Comp[] = ["PAU", "LIB", "MER", "CDB", "SA", "SB", "SC", "MUN", "REC"];
+const COMP_KEYS: Comp[] = ["PAU", "EST", "LIB", "MER", "CDB", "SA", "SB", "SC", "MUN", "REC"];
 const emptyDiscipline = (): CompDiscipline => ({ yellows: 0, suspensions: 0, banGames: 0 });
 
 export function getPlayerDiscipline(p: Player, comp: Comp): CompDiscipline {
@@ -200,7 +200,7 @@ export function validSumula(sm: Sumula, hg: number, ag: number): boolean {
 }
 export interface Participants {
   pau: string[]; lib: string[]; merPre: string[]; mer: string[]; sa: string[]; sb: string[];
-  scReleg: string[]; scReps: StateRep[]; europe: string;
+  scReleg: string[]; scReps: StateRep[]; europe: string; stateLeagues?: Record<string, string[]>;
 }
 export interface SeasonRecord { season: number; j: number; v: number; e: number; d: number; gp: number; gc: number }
 export interface ArchivedPlayerStat {
@@ -274,7 +274,7 @@ export interface State {
   pendingAbsences?: Record<string, { status: TimedStatus; dates: number }>;
   exPlayers?: Player[] | undefined;
   transfers?: TransferRecord[] | undefined;
-  pendingLoans?: LoanDecisionItem[] | undefined;
+  pendingLoans?: LoanDecisionItem[] | undefined; stateTables?: Record<string, Row[]> | undefined;
 }
 
 export function teamCountry(s: Pick<State, "teamCountries">, team: string): string {
@@ -508,7 +508,7 @@ export function generateSeason(s: State) {
   addGroups(s, "SB", [shuffle(p.sb)], ld, "L", false);
   const sc = shuffle(scTeams(p));
   addGroups(s, "SC", [0, 1, 2, 3].map((i) => sc.slice(i * 8, i * 8 + 8)), Array.from({ length: 14 }, (_, i) => 31 + i));
-  s.fixtures.forEach((f) => { if (f.comp === "SA" || f.comp === "SB") delete f.group; });
+  s.fixtures.forEach((f) => { if (f.comp === "SA" || f.comp === "SB") delete f.group; }); generateStateFixtures(s);
   s.started = true;
   advance(s);
 }
@@ -702,7 +702,7 @@ function olympicPairs(ranked: string[]): [string, string][] {
 export function advance(s: State) {
   let changed = true;
   while (changed) {
-    changed = false;
+    changed = advanceStateFixtures(s);
     const has = (c: Comp, st: string) => s.fixtures.some((f) => f.comp === c && f.stage === st);
     const stageDone = (c: Comp, st: string) => { const t = tiesOf(s.fixtures, c, st); return t.length > 0 && t.every((x) => tieWinner(x) !== null); };
     const winners = (c: Comp, st: string) => tiesOf(s.fixtures, c, st).map((t) => tieWinner(t)!);
@@ -1349,7 +1349,7 @@ export interface Transition {
   relA: string[]; upB: string[]; relB: string[]; upC: string[]; relPau: string[];
   lib: string[]; merPre: string[]; mer: string[];
   libSlots: ContinentalSlot[]; merSlots: ContinentalSlot[]; merPreSlots: ContinentalSlot[];
-  champs: Partial<Record<Comp, string>>; titleYears: Record<string, number>;
+  champs: Partial<Record<Comp, string>>; titleYears: Record<string, number>; autoScReps?: StateRep[]; statePromoSuggestions?: Record<string, string[]>;
 }
 export function computeTransition(s: State): Transition {
   const champs: Partial<Record<Comp, string>> = {};
@@ -1457,7 +1457,7 @@ export function computeTransition(s: State): Transition {
     mer: merSlots.map((x) => x.team),
     merPre: merPreSlots.map((x) => x.team),
     libSlots, merSlots, merPreSlots,
-    champs, titleYears,
+    champs, titleYears, autoScReps, statePromoSuggestions,
   };
 }
 
@@ -2327,7 +2327,7 @@ export interface NewSeasonInput {
 export function nextParticipants(s: State, t: Transition, input: NewSeasonInput): Participants {
   const p = s.participants;
   return {
-    pau: [...p.pau.filter((x) => !t.relPau.includes(x)), ...input.paulistaUp],
+    pau: [...p.pau.filter((x) => !t.relPau.includes(x)), ...input.paulistaUp], stateLeagues: Object.fromEntries(Object.entries(ensureStateLeagues(p)).map(([uf, list]) => [uf, [...list.filter((x) => !stateRelegated(s, uf).includes(x)), ...(input.stateUp?.[uf] ?? suggestStatePromotions(s)[uf] ?? [])]])),
     lib: input.lib ?? t.lib,
     mer: input.mer ?? t.mer,
     merPre: input.merPre ?? t.merPre,
