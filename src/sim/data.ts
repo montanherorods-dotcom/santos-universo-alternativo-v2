@@ -139,3 +139,82 @@ export function flag(code: string): string {
   const iso = COUNTRIES.find((c) => c.code === code)?.iso ?? "BR";
   return String.fromCodePoint(...[...iso].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65));
 }
+export const STATE_NAMES: Record<string, string> = {
+  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará",
+  DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso",
+  MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná",
+  PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte",
+  RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina",
+  SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
+};
+
+export const STATE_LEAGUES_2000: Record<string, string[]> = {
+  RJ: ["Flamengo", "Vasco", "Fluminense", "Botafogo-RJ", "Americano", "Bangu", "Madureira", "Olaria", "America-RJ", "Volta Redonda", "Friburguense", "Cabofriense"],
+  MG: ["Atlético-MG", "Cruzeiro", "América-MG", "Villa Nova-MG", "Ipatinga", "Caldense", "URT", "Democrata-GV", "Valeriodoce", "Uberlândia", "Rio Branco-MG", "Guarani-MG"],
+  RS: ["Internacional", "Grêmio", "Juventude", "Caxias-RS", "Brasil de Pelotas", "Pelotas", "São José-RS", "Esportivo"],
+  PR: ["Atlético-PR", "Coritiba", "Paraná", "Londrina", "Malutrom", "União Bandeirante", "Rio Branco-PR", "Francisco Beltrão"],
+  BA: ["Vitória", "Bahia", "Fluminense de Feira", "Juazeiro", "Camaçari", "Colo-Colo-BA", "Poções", "Cruzeiro-BA"],
+  PE: ["Sport", "Santa Cruz", "Náutico", "Central", "Porto-PE", "Unibol", "Ferroviário-PE", "Recife"],
+  GO: ["Goiás", "Vila Nova-GO", "Atlético-GO", "Anapolina", "Goiânia", "CRAC", "Itumbiara", "Rioverdense"],
+  SC: ["Criciúma", "Avaí", "Joinville", "Figueirense", "Chapecoense", "Tubarão", "Marcílio Dias", "Brusque"],
+  CE: ["Ceará", "Fortaleza", "Ferroviário-CE", "Icasa", "Guarany de Sobral", "Quixadá", "Tiradentes-CE", "Uniclinic"],
+  PA: ["Remo", "Paysandu", "Tuna Luso-PA", "São Raimundo-PA", "Castanhal", "Águia de Marabá", "Bragantino-PA", "Sport Belém"],
+  AL: ["CSA", "CRB", "ASA", "Coruripe", "Murici", "Capelense", "CSE", "Penedense"],
+  RN: ["América-RN", "ABC-RN", "Baraúnas", "Alecrim", "Potiguar", "Corintians-RN", "São Gonçalo-RN", "ASSU"],
+  MA: ["Sampaio Corrêa", "Moto Club", "Maranhão", "Imperatriz", "Bacabal", "Caxiense", "Viana", "Santa Inês"],
+  DF: ["Gama", "Brasiliense", "Taguatinga", "Sobradinho", "Ceilândia", "Guará", "Dom Pedro II", "Brazlândia"],
+  ES: ["Desportiva-ES", "Serra", "Rio Branco-ES", "Vitória-ES", "Linhares", "Estrela do Norte", "São Mateus", "Alegrense"],
+  PB: ["Treze", "Botafogo-PB", "Campinense", "Sousa", "Atlético-PB", "Auto Esporte-PB", "Nacional de Patos", "Esporte-PB"],
+  PI: ["River-PI", "Flamengo-PI", "Parnahyba", "4 de Julho", "Picos", "Oeiras", "Caiçara", "Corisabbá"],
+  SE: ["Sergipe", "Confiança", "Itabaiana", "Lagartense", "Maruinense", "Gararu", "Olímpico-SE", "Amadense"],
+  MT: ["Mixto", "Operário-VG", "Dom Bosco", "Sinop", "União Rondonópolis", "Barra do Garças", "Juventude-MT", "Cáceres"],
+  MS: ["Operário-MS", "Comercial-MS", "CENE", "Ubiratan", "Chapadão", "Cassilandense", "Taveirópolis", "Corumbaense"],
+  AM: ["Nacional-AM", "São Raimundo-AM", "Rio Negro-AM", "Fast Clube", "Princesa do Solimões", "Sul América", "Clíper", "Libermorro"],
+  AC: ["Rio Branco-AC", "Independência-AC", "Juventus-AC", "Atlético-AC", "Vasco-AC", "Andirá", "Adesg", "Plácido de Castro"],
+  AP: ["Ypiranga-AP", "Trem", "Independente-AP", "Santos-AP", "Mazagão", "Amapá", "Cristal", "São José-AP"],
+  RO: ["Ji-Paraná", "Genus", "União Cacoalense", "Guajará", "Cruzeiro-RO", "Pinheiros-RO", "Vilhena", "Ariquemes"],
+  RR: ["Baré", "Atlético Roraima", "São Raimundo-RR", "Rio Negro-RR", "GAS", "Progresso-RR", "Náutico-RR", "River-RR"],
+  TO: ["Tocantinópolis", "Palmas", "Interporto", "Gurupi", "Alvorada", "Araguaína", "Paraíso", "Colinas"],
+};
+export const STATE_PROMO_POOLS: Record<string, string[]> = {
+  RJ: ["Serrano-RJ", "Portuguesa-RJ", "Goytacaz", "Bonsucesso", "São Cristóvão", "Nova Iguaçu", "Macaé", "Duque de Caxias"],
+  MG: ["Tupi", "Tombense", "Boa Esporte", "Villa Nova-MG", "Social", "Nacional-MG", "Patrocinense", "Mamoré"],
+  RS: ["Santa Cruz-RS", "15 de Novembro", "Glória", "Veranópolis", "Passo Fundo", "Ypiranga-RS", "Novo Hamburgo", "São Luiz"],
+  PR: ["Operário-PR", "Maringá", "Cianorte", "Iraty", "Adap", "Cascavel", "Toledo", "Prudentópolis"],
+  BA: ["Galícia", "Vitória da Conquista", "Itabuna", "Atlético de Alagoinhas", "Serrinha", "Jacuipense", "Barreiras", "Ypiranga-BA"],
+  PE: ["Salgueiro", "Petrolina", "Ypiranga-PE", "Vitória-PE", "Serrano-PE", "Íbis", "Paulistano-PE", "Sete de Setembro-PE"],
+  GO: ["Aparecidense", "Goianésia", "Trindade", "Morrinhos", "Mineiros-GO", "Jataiense", "Santa Helena", "Novo Horizonte-GO"],
+  SC: ["Metropolitano", "Hercílio Luz", "Blumenau", "Atlético de Ibirama", "Marcílio Dias", "Joaçaba", "Camboriú", "Concórdia"],
+  CE: ["Guarani de Juazeiro", "Horizonte", "Maranguape", "Itapipoca", "Limoeiro", "Crato", "Boa Viagem", "Floresta"],
+  PA: ["Independente-PA", "Cametá", "Paragominas", "Ananindeua", "Vênus", "Tiradentes-PA", "Izabelense", "Pinheirense"],
+  AL: ["Igaci", "São Domingos-AL", "Bom Jesus-AL", "Zumbi", "Ipanema-AL", "Sete de Setembro-AL", "Dimensão Saúde", "Santa Rita-AL"],
+  RN: ["Palmeira-RN", "Globo", "Centenário-RN", "Pauferrense", "Caicó", "Visão Celeste", "Força e Luz", "Santa Cruz-RN"],
+  MA: ["Cordino", "São José-MA", "Chapadinha", "Comercial-MA", "Americano-MA", "Expressinho", "Juventude-MA", "Boa Vontade"],
+  DF: ["Luziânia", "Capital-DF", "Planaltina", "CFZ-DF", "Unaí", "Paranoá", "Samambaia", "Santa Maria-DF"],
+  ES: ["Colatina", "Vilavelhense", "Aracruz", "Cachoeiro", "Nova Venécia", "Tupy-ES", "Muniz Freire", "Castelo"],
+  PB: ["Perilima", "Desportiva Guarabira", "Paraíba", "Serrano-PB", "CSP", "Miramar", "Santa Cruz-PB", "Internacional-PB"],
+  PI: ["Altos", "Comercial-PI", "Barras", "Princesa do Sul", "Tiradentes-PI", "Auto Esporte-PI", "Ríver-PI B", "Krack"],
+  SE: ["Boca Júnior-SE", "Dorense", "Estanciano", "Propriá", "Coritiba-SE", "Guarany-SE", "Sete de Junho", "Frei Paulistano"],
+  MT: ["Luverdense", "Cuiabá", "Vila Aurora", "Sorriso", "Rondonópolis", "Cacerense", "Nova Xavantina", "Primavera-MT"],
+  MS: ["Águia Negra", "Costa Rica-MS", "Naviraiense", "Ivinhema", "Sete de Dourados", "Misto-MS", "Maracaju", "Coxim"],
+  AM: ["Nacional Borbense", "Holanda-AM", "Penarol-AM", "Iranduba", "Manaus", "Tarumã", "CDC Manicoré", "Operário-AM"],
+  AC: ["Galvez", "Humaitá", "Náuas", "São Francisco-AC", "Alto Acre", "Amapá-AC", "Santa Cruz-AC", "Senador Guiomard"],
+  AP: ["Santana", "Oratório", "Macapá", "Portuguesa-AP", "Lagoa", "Renovação", "Aliança-AP", "Força Jovem-AP"],
+  RO: ["Real Ariquemes", "Porto Velho", "Rondoniense", "Barcelona-RO", "Espigão", "Pimentense", "Rolim de Moura", "Guaporé"],
+  RR: ["Real-RR", "River-RR", "Mundão", "Roraima", "São Francisco-RR", "Baré B", "Caracaraí", "Alto Alegre"],
+  TO: ["Tocantins", "Kaburé", "Sparta", "Capital-TO", "Guaraí", "Imagine", "Nova Conquista", "Intercap"],
+};
+
+const TEAM_UF_MAP: Record<string, string> = {};
+PAULISTA_2000.forEach((t) => (TEAM_UF_MAP[t] = "SP"));
+PAULISTA_A2_SUGGESTIONS.forEach((t) => (TEAM_UF_MAP[t] = "SP"));
+STATE_REPS_2000.forEach((r) => (TEAM_UF_MAP[r.team] = r.uf));
+Object.entries(STATE_LEAGUES_2000).forEach(([uf, list]) => list.forEach((t) => (TEAM_UF_MAP[t] = uf)));
+Object.entries(STATE_PROMO_POOLS).forEach(([uf, list]) => list.forEach((t) => { if (!TEAM_UF_MAP[t]) TEAM_UF_MAP[t] = uf; }));
+
+export function stateOf(team: string): string {
+  if (TEAM_UF_MAP[team]) return TEAM_UF_MAP[team]!;
+  const m = /-([A-Z]{2})$/.exec(team.trim());
+  if (m && STATE_NAMES[m[1]!]) return m[1]!;
+  return "SP";
+}
