@@ -1586,7 +1586,7 @@ function applyTransferAssignment(p: Player, tr: TransferRecord) {
   const semesters = ensurePlayerSemesters(p);
   semesters[tr.semester] = transferAssignment(tr);
   if (tr.semester === 1 && (tr.kind === "permanent_in" || tr.kind === "loan_return_in") && !semesters[2]) semesters[2] = { club: SANTOS, kind: "owned" };
-  if (tr.semester === 1 && tr.kind === "permanent_out") {
+  if (tr.semester === 1 && (tr.kind === "permanent_out" || tr.kind === "loan_return_out")) {
     semesters[1] = tr.before?.semesters[1]?.club === SANTOS ? tr.before.semesters[1] : { club: SANTOS, kind: "owned" };
     semesters[2] = { club: tr.club, kind: "external" };
   }
@@ -1949,7 +1949,7 @@ export function registerLoanOut(
 
 export function registerPermanentExit(
   s: State,
-  input: { playerId: string; semester: Semester; targetClub: string; retroactive?: boolean },
+  input: { playerId: string; semester: Semester; targetClub: string; retroactive?: boolean; kind?: "permanent_out" | "loan_return_out" },
 ): { ok: true } | { ok: false; error: string } {
   const p = s.players.find((x) => x.id === input.playerId);
   if (!p) return { ok: false, error: "Atleta não encontrado no elenco." };
@@ -1968,7 +1968,7 @@ export function registerPermanentExit(
     season: s.season,
     semester: input.semester,
     direction: "out",
-    kind: "permanent_out",
+    kind: input.kind ?? "permanent_out",
     playerId: p.id,
     playerName: p.name,
     playerNumber: p.number,
@@ -2126,7 +2126,7 @@ export function resolvePendingLoan(
         season: targetSeason,
         semester: targetSemester,
         direction: "out",
-        kind: "permanent_out",
+        kind: input.kind ?? "permanent_out",
         playerId: p.id,
         playerName: p.name,
         playerNumber: p.number,
