@@ -1,0 +1,79 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useRef, useState } from "react";
+import { Download, History, Upload } from "lucide-react";
+import { SimProvider, useSim } from "@/sim/store";
+import { importHistoricalBackup, normalizeState } from "@/sim/engine";
+import { CalendarTab } from "@/components/sim/CalendarTab";
+import { StandingsTab } from "@/components/sim/StandingsTab";
+import { SquadTab } from "@/components/sim/SquadTab";
+import { StatsTab } from "@/components/sim/StatsTab";
+import { SeasonTab } from "@/components/sim/SeasonTab";
+import { SetupPanel } from "@/components/sim/SetupPanel";
+
+export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Simulador Santos FC · Universo Alternativo 2000" },
+      { name: "description", content: "Simulador de futebol do universo alternativo base 2000: calendário, súmulas, elenco e virada de temporada do Santos." },
+      { property: "og:title", content: "Simulador Santos FC · Universo Alternativo 2000" },
+      { property: "og:description", content: "Gerencie todas as competições de 2000 com foco no Santos FC." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: () => <SimProvider><App /></SimProvider>,
+});
+
+const TABS = ["Calendário & Jogos", "Classificação & Chaves", "Elenco Santos", "Estatísticas", "Virada de Temporada"];
+
+function App() {
+  const { s, replace } = useSim();
+  const [tab, setTab] = useState(0);
+  const file = useRef<HTMLInputElement>(null);
+  const histFile = useRef<HTMLInputElement>(null);
+  const exportJson = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(s, null, 2)], { type: "application/json" }));
+    const a = document.createElement("a"); a.href = url; a.download = `santos-sim-${s.season}.json`; a.click(); URL.revokeObjectURL(url);
+  };
+  const importJson = async (f: File) => {
+    try { const d = normalizeState(JSON.parse(await f.text())); replace(d); alert("Backup importado!"); }
+    catch { alert("Arquivo de backup inválido."); }
+  };
+  const importHistoryJson = async (f: File) => {
+    try {
+      const parsed = JSON.parse(await f.text()) as unknown;
+      const { state, importedSeasons } = importHistoricalBackup(s, parsed);
+      replace(state);
+      alert(`Temporada(s) histórica(s) importada(s): ${importedSeasons.join(", ")}!`);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Arquivo histórico inválido.");
+    }
+  };
+  return (
+    <div className="min-h-screen">
+      <header className="bg-primary text-primary-foreground">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4">
+          <div>
+            <p className="text-xs uppercase tracking-widest text-gold">Universo Alternativo · Base 2000</p>
+            <h1 className="text-2xl uppercase sm:text-3xl">Simulador Santos FC <span className="text-gold">{s.season}</span></h1>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn btn-gold" onClick={exportJson}><Download className="h-4 w-4" />Exportar Backup (JSON)</button>
+            <button className="btn" onClick={() => file.current?.click()}><Upload className="h-4 w-4" />Importar Backup</button>
+            <button className="btn" onClick={() => histFile.current?.click()}><History className="h-4 w-4" />Importar Temporada Histórica (JSON)</button>
+            <input ref={file} type="file" accept="application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importJson(f); e.target.value = ""; }} />
+            <input ref={histFile} type="file" accept="application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importHistoryJson(f); e.target.value = ""; }} />
+          </div>
+        </div>
+        <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4">
+          {TABS.map((t, i) => (
+            <button key={t} onClick={() => setTab(i)} className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold ${tab === i ? "border-gold text-gold" : "border-transparent text-primary-foreground/70"}`}>{t}</button>
+          ))}
+        </nav>
+      </header>
+      <main className="mx-auto max-w-5xl px-4 py-6">
+        {!s.started && tab !== 2 ? <SetupPanel /> : [<CalendarTab key={0} />, <StandingsTab key={1} />, <SquadTab key={2} />, <StatsTab key={3} />, <SeasonTab key={4} />][tab]}
+      </main>
+    </div>
+  );
+}
