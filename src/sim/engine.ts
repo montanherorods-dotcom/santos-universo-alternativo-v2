@@ -2837,7 +2837,7 @@ function normalizeParticipants(raw: unknown, fallback: Participants): Participan
     sb: strArr(raw["sb"], fallback.sb),
     scReleg: strArr(raw["scReleg"], fallback.scReleg),
     scReps: scReps.length ? scReps : fallback.scReps.map((r) => ({ ...r })),
-    europe: typeof raw["europe"] === "string" ? raw["europe"] : fallback.europe,
+    europe: typeof raw["europe"] === "string" ? raw["europe"] : fallback.europe, ...(isRecord(raw["stateLeagues"]) ? { stateLeagues: Object.fromEntries(Object.entries(raw["stateLeagues"]).map(([k, v]) => [k, strArr(v, [])])) } : {}),
   };
 }
 
@@ -3238,7 +3238,7 @@ export function normalizeState(raw: unknown): State {
     ...(Object.keys(pendingAbsences).length > 0 ? { pendingAbsences } : {}),
     ...(exPlayers.length > 0 ? { exPlayers } : {}),
     ...(transfers.length > 0 ? { transfers } : {}),
-    ...(pendingLoans.length > 0 ? { pendingLoans } : {}),
+    ...(pendingLoans.length > 0 ? { pendingLoans } : {}), ...(isRecord(raw["stateTables"]) ? { stateTables: raw["stateTables"] as Record<string, Row[]> } : {}),
   };
   // Only replace unplayed legacy knockouts; never erase an already played match or archived season.
   const legacyKnockouts = state.fixtures.filter((f) => f.comp === "SC" && f.tie);
