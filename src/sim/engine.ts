@@ -1585,7 +1585,7 @@ function transferAssignment(tr: TransferRecord): SemesterClubAssignment {
 function applyTransferAssignment(p: Player, tr: TransferRecord) {
   const semesters = ensurePlayerSemesters(p);
   semesters[tr.semester] = transferAssignment(tr);
-  if (tr.semester === 1 && tr.kind === "permanent_in" && !semesters[2]) semesters[2] = { club: SANTOS, kind: "owned" };
+  if (tr.semester === 1 && (tr.kind === "permanent_in" || tr.kind === "loan_return_in") && !semesters[2]) semesters[2] = { club: SANTOS, kind: "owned" };
   if (tr.semester === 1 && tr.kind === "permanent_out") {
     semesters[1] = tr.before?.semesters[1]?.club === SANTOS ? tr.before.semesters[1] : { club: SANTOS, kind: "owned" };
     semesters[2] = { club: tr.club, kind: "external" };
@@ -1660,7 +1660,7 @@ export function deleteRosterPlayer(s: State, playerId: string) {
   clearPendingLoan(s, playerId);
 }
 
-export function registerHistoricalTransfer(s: State, input: { season: number; semester: Semester; direction: "in" | "out"; player: Player; club: string; loan: boolean }): { ok: true } | { ok: false; error: string } {
+export function registerHistoricalTransfer(s: State, input: { season: number; semester: Semester; direction: "in" | "out"; player: Player; club: string; loan: boolean; kind?: TransferKind } }): { ok: true } | { ok: false; error: string } {
   const h = s.history.find((h) => h.season === input.season);
   if (!h || input.season === s.season) return { ok: false, error: "Temporada histórica não encontrada." };
   if (!input.club.trim()) return { ok: false, error: "Informe o clube." };
@@ -1669,7 +1669,7 @@ export function registerHistoricalTransfer(s: State, input: { season: number; se
   const before = transferBaseline(p, true);
   if (input.direction === "in" && !seasonTransfers(s, input.season).some((tr) => tr.playerId === p.id)) p.semesters = {};
   const tr: TransferRecord = { id: crypto.randomUUID(), season: input.season, semester: input.semester, direction: input.direction,
-    kind: input.direction === "in" ? (input.loan ? "loan_in" : "permanent_in") : (input.loan ? "loan_out" : "permanent_out"),
+    kind: input.kind ?? (input.direction === "in" ? (input.loan ? "loan_in" : "permanent_in") : (input.loan ? "loan_out" : "permanent_out")),
     playerId: p.id, playerName: p.name, playerNumber: p.number, playerCountry: p.country, playerSector: p.sector, club: input.club.trim(),
     before: input.direction === "in" ? transferBaseline(p, true) : before };
   applyTransferAssignment(p, tr);
@@ -1801,7 +1801,7 @@ export function registerTransferIn(
     player?: Omit<Player, "id"> & { id?: string };
     exPlayerId?: string;
     semester: Semester;
-    transferType: "permanent" | "loan";
+    transferType: "permanent" | "loan" | "loan_return_in";
     originClub: string;
     priorClubSameYear?: string;
     priorSemesterPlayed?: Semester;
@@ -1895,7 +1895,7 @@ export function registerTransferIn(
     season: s.season,
     semester: input.semester,
     direction: "in",
-    kind: input.transferType === "loan" ? "loan_in" : "permanent_in",
+    kind: input.transferType === "loan" ? "loan_in" : input.transferType === "loan_return_in" ? "loan_return_in" : "permanent_in",
     playerId: base.id,
     playerName: base.name,
     playerNumber: base.number,
