@@ -11,6 +11,9 @@ export default defineConfig({
     tailwindcss(),
     tanstackStart({
       server: { entry: "server" },
+      spa: {
+        enabled: true,
+      },
     }),
     nitro({ preset: "vercel" }),
     viteReact(),
