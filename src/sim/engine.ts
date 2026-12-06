@@ -3532,7 +3532,7 @@ export interface MergeResult { ok: boolean; error?: string }
 /** Une duas fichas: jogos, súmulas, gols, cartões, lesões e carreira da secundária passam para a principal. */
 export function mergePlayers(s: State, primaryId: string, secondaryId: string): MergeResult {
   if (primaryId === secondaryId) return { ok: false, error: "Escolha dois cadastros diferentes." };
-  const find = (id: string) => s.players.find((p) => p.id === id) ?? s.exPlayers?.find((p) => p.id === id) ?? s.history.flatMap((h) => h.playersSnapshot ?? []).find((p) => p.id === id);
+  const find = (id: string) => s.players.find((p) => p.id === id) ?? s.exPlayers?.find((p) => p.id === id) ?? [...s.history].sort((a, b) => b.season - a.season).flatMap((h) => h.playersSnapshot ?? []).find((p) => p.id === id);
   const primary = find(primaryId);
   const secondary = find(secondaryId);
   if (!primary || !secondary) return { ok: false, error: "Cadastro não encontrado." };
