@@ -48,7 +48,7 @@ function TransferInModal({ mode, player, semester, season, onClose }: {
 }) {
   const { s, replace } = useSim();
   const [originClub, setOriginClub] = useState(player.lastClub ?? "");
-  const [transferType, setTransferType] = useState<"permanent" | "loan">("permanent");
+  const [transferType, setTransferType] = useState<"permanent" | "loan" | "loan_return_in">("permanent");
   const [priorClub, setPriorClub] = useState("");
   const [priorSemester, setPriorSemester] = useState<"" | "1" | "2">("");
 
@@ -57,7 +57,7 @@ function TransferInModal({ mode, player, semester, season, onClose }: {
     if (transferType === "loan" && originClub.trim().toLowerCase() === "santos") return "O clube de origem do empréstimo deve ser diferente do Santos.";
     if (priorClub.trim() && !priorSemester) return "Informe em qual semestre o atleta atuou pelo clube anterior.";
     const draft = structuredClone(s);
-    const result = season !== s.season ? registerHistoricalTransfer(draft, { season, semester, direction: "in", player: saved, club: originClub, loan: transferType === "loan" }) : registerTransferIn(draft, {
+    const result = season !== s.season ? registerHistoricalTransfer(draft, { season, semester, direction: "in", player: saved, club: originClub, loan: transferType === "loan", kind: transferType === "loan" ? "loan_in" : transferType === "loan_return_in" ? "loan_return_in" : "permanent_in" }) : registerTransferIn(draft, {
       mode,
       player: saved,
       ...(mode === "rehire" ? { exPlayerId: player.id } : {}),
@@ -77,9 +77,10 @@ function TransferInModal({ mode, player, semester, season, onClose }: {
       <h4 className="mb-3 text-sm uppercase text-gold-deep">Dados da entrada · {SEMESTER_META[semester].label}</h4>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">Tipo de entrada
-          <select className="field" value={transferType} onChange={(e) => setTransferType(e.target.value as "permanent" | "loan")}>
+          <select className="field" value={transferType} onChange={(e) => setTransferType(e.target.value as "permanent" | "loan" | "loan_return_in")}>
             <option value="permanent">Contratação definitiva</option>
             <option value="loan">Empréstimo por 6 meses</option>
+            <option value="loan_return_in">Volta de empréstimo</option>
           </select>
         </label>
         <label className="text-sm">Clube de origem
