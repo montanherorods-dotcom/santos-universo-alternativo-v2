@@ -1365,7 +1365,7 @@ export function computeTransition(s: State): Transition {
   const qfLosers = tiesOf(s.fixtures, "SC", "QF").map((t) => { const w = tieWinner(t); const f = t[0]!; return w === f.home ? f.away : f.home; });
   const best = qfLosers.sort((a, b) => scR.indexOf(a) - scR.indexOf(b))[0];
   if (best) upC.push(best);
-  const relPau = leagueTable(s, "PAU").map((r) => r.team).slice(-2);
+  const relPau = leagueTable(s, "PAU").map((r) => r.team).slice(-2); const nextSA = [...s.participants.sa.filter((x) => !relA.includes(x)), ...upB]; const nextSB = [...s.participants.sb.filter((x) => !upB.includes(x) && !relB.includes(x)), ...relA, ...upC]; const autoScReps = computeAutoSerieCReps(s, nextSA, nextSB); const statePromoSuggestions = suggestStatePromotions(s);
 
   const titleYears = { ...s.titleYears };
   for (const c of ["LIB", "MER"] as Comp[]) {
