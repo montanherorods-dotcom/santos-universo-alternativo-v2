@@ -1,0 +1,204 @@
+import { useState } from "react";
+import { SANTOS } from "@/sim/data";
+import { COMP_NAMES, STAGE_NAMES, archivedSeasonAsState, groupTables, isLegacySerieC, leagueTable, technicalRankOrder, tieWinner, tiesOf, type Comp, type Fixture, type Row } from "@/sim/engine";
+import { useSim } from "@/sim/store";
+
+interface Category {
+  id: string;
+  label: string;
+  comps: Comp[];
+  subLabels?: Partial<Record<Comp, string>>;
+}
+const CATEGORIES: Category[] = [
+  { id: "EST", label: "Estaduais", comps: ["PAU"], subLabels: { PAU: "São Paulo · Paulista" } },
+  { id: "CONT", label: "Copas Continentais", comps: ["LIB", "MER"] },
+  { id: "CDB", label: "Copa do Brasil", comps: ["CDB"] },
+  { id: "BR", label: "Campeonato Brasileiro", comps: ["SA", "SB", "SC"] },
+  { id: "REC", label: "Recopa", comps: ["REC"] },
+  { id: "MUN", label: "Mundial", comps: ["MUN"] },
+];
+const KO_STAGES: Record<string, string[]> = {
+  LIB: ["QF", "SF", "F"], MER: ["PRE", "QF", "SF", "F"], CDB: ["PRE", "F1", "F2", "F3", "QF", "SF", "F"],
+  SA: ["QF", "SF", "F"], SB: ["QF", "SF", "F"], SC: ["R16", "QF", "SF", "F"], MUN: ["F"], REC: ["F"],
+};
+
+function Table({ rows, marks }: { rows: Row[]; marks?: (i: number) => string }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead className="text-xs uppercase text-muted-foreground">
+          <tr><th className="w-6 text-left">#</th><th className="text-left">Clube</th><th>P</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GP</th><th>GC</th><th>SG</th></tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={r.team} className={`border-t border-border text-center ${r.team === SANTOS ? "bg-gold-soft font-semibold" : ""}`}>
+              <td className={`text-left ${marks?.(i) ?? ""}`}>{i + 1}</td>
+              <td className="max-w-40 truncate text-left">{r.team}</td>
+              <td className="font-bold">{r.pts}</td><td>{r.j}</td><td>{r.v}</td><td>{r.e}</td><td>{r.d}</td><td>{r.gp}</td><td>{r.gc}</td><td>{r.gp - r.gc}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function StandingsTab() {
+  const { s } = useSim();
+  const [c, setC] = useState<Comp>("PAU");
+  const [selectedSeason, setSelectedSeason] = useState<number>(s.season);
+  const archived = selectedSeason !== s.season ? s.history.find((h) => h.season === selectedSeason) : undefined;
+  const view = archived ? archivedSeasonAsState(archived) : s;
+  const isShown = (f: Fixture) => f.date <= view.revealed || Boolean(f.played);
+  const groups = c === "LIB" || c === "MER" || c === "SC"
+    ? (archived ? archived.standings[c === "LIB" ? "lib" : c === "MER" ? "mer" : "sc"] : groupTables(view, c))
+    : null;
+  const leagueRows = c === "PAU" || c === "SA" || c === "SB"
+    ? (archived ? archived.standings[c === "PAU" ? "pau" : c === "SA" ? "sa" : "sb"] : leagueTable(view, c))
+    : null;
+  const scSecondGroups = c === "SC" ? groupTables(view, "SC", "G2") : {};
+  const legacySC = isLegacySerieC(view.fixtures);
+  const n = (i: number, len: number) => {
+    if (c === "PAU") return i === 0 ? "text-gold-deep font-bold" : i >= len - 2 ? "text-destructive" : "";
+    if (c === "SA") return i < 8 ? "text-gold-deep font-bold" : i >= len - 2 ? "text-destructive" : "";
+    if (c === "SB") return i < 8 ? "text-gold-deep font-bold" : i >= len - 5 ? "text-destructive" : "";
+    return "";
+  };
+  const archivedChamp = archived?.champions[c];
+  const activeCategory = CATEGORIES.find((cat) => cat.comps.includes(c)) ?? CATEGORIES[0]!;
+
+  return (
+    <div className="space-y-4">
+      <div className="panel flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+        <span className="font-semibold uppercase text-gold-deep">Temporada consultada</span>
+        <select
+          aria-label="Selecionar temporada nas classificações"
+          className="field w-auto"
+          value={archived ? archived.season : s.season}
+          onChange={(e) => setSelectedSeason(Number(e.target.value))}
+        >
+          <option value={s.season}>{s.season} (Atual)</option>
+          {[...s.history].sort((a, b) => b.season - a.season).map((h) => (
+            <option key={h.season} value={h.season}>{h.season} (Arquivada)</option>
+          ))}
+        </select>
+      </div>
+      <nav aria-label="Categorias de classificação" className="flex gap-1 overflow-x-auto pb-1">
+        {CATEGORIES.map((cat) => (
+          <button
+            key={cat.id}
+            onClick={() => setC(cat.comps.includes(c) ? c : cat.comps[0]!)}
+            aria-pressed={activeCategory.id === cat.id}
+            className={`btn whitespace-nowrap ${activeCategory.id === cat.id ? "btn-dark" : ""}`}
+          >
+            {cat.label}
+          </button>
+        ))}
+      </nav>
+      {(activeCategory.comps.length > 1 || activeCategory.subLabels) && (
+        <nav aria-label={`${activeCategory.label}: subopções`} className="panel flex flex-wrap gap-1 p-2">
+          {activeCategory.comps.map((comp) => (
+            <button
+              key={comp}
+              onClick={() => setC(comp)}
+              aria-pressed={c === comp}
+              className={`btn py-1.5 text-xs ${c === comp ? "btn-gold" : ""}`}
+            >
+              {activeCategory.subLabels?.[comp] ?? COMP_NAMES[comp]}
+            </button>
+          ))}
+        </nav>
+      )}
+      {archivedChamp && (
+        <div className="panel bg-gold-soft p-3 text-sm font-semibold">
+          🏆 Campeão {COMP_NAMES[c]} {archived?.season}: {archivedChamp}
+        </div>
+      )}
+      {c === "CDB" && (
+        <details className="panel p-3 text-sm">
+          <summary className="cursor-pointer font-semibold uppercase text-gold-deep">
+            Ranking Técnico {view.season} · Critérios da Copa do Brasil
+          </summary>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Confrontos por cruzamento olímpico (1º x último vivo) com mando da volta para o melhor ranqueado e desempate por gol fora de casa antes dos pênaltis. Os representantes estaduais sem histórico são ordenados por sorteio.
+          </p>
+          <ol className="mt-2 grid gap-1 text-xs sm:grid-cols-2 md:grid-cols-4">
+            {technicalRankOrder(view).map((team, idx) => (
+              <li key={team} className={`truncate rounded px-1.5 py-0.5 ${team === SANTOS ? "bg-gold-soft font-semibold" : "bg-muted/50"}`}>
+                {idx + 1}º {team}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {(c === "PAU" || c === "SA" || c === "SB") && leagueRows && (
+        <section className="panel p-3"><h3 className="mb-2 uppercase">Classificação</h3>
+          <Table rows={leagueRows} marks={(i) => n(i, c === "PAU" ? view.participants.pau.length : 20)} />
+        </section>
+      )}
+      {groups && (
+        <div className="grid gap-3 md:grid-cols-2">
+          {Object.entries(groups).map(([g, rows]) => (
+            <section key={g} className="panel p-3"><h3 className="mb-2 uppercase">{c === "SC" && !legacySC ? "1ª Fase · " : ""}Grupo {g}</h3>
+              <Table rows={rows} marks={(i) => (c === "SC" ? (i < 4 ? "text-gold-deep font-bold" : "") : c === "LIB" ? (i < 2 ? "text-gold-deep font-bold" : i === 2 ? "text-muted-foreground font-bold" : "") : i === 0 ? "text-gold-deep font-bold" : "")} />
+            </section>
+          ))}
+          {Object.keys(groups).length === 0 && <p className="text-sm text-muted-foreground">Grupos a definir.</p>}
+        </div>
+      )}
+      {c === "SC" && !legacySC && (
+        <div className="grid gap-3 md:grid-cols-2">
+          {Object.entries(scSecondGroups).map(([g, rows]) => (
+            <section key={g} className="panel p-3"><h3 className="mb-2 uppercase">2ª Fase · Grupo {g}</h3>
+              <Table rows={rows} marks={(i) => i < 2 ? "text-gold-deep font-bold" : ""} />
+            </section>
+          ))}
+          {Object.keys(scSecondGroups).length === 0 && <p className="text-sm text-muted-foreground">2ª Fase · Grupos a definir.</p>}
+        </div>
+      )}
+      {KO_STAGES[c]?.filter((st) => c !== "SC" || legacySC || st !== "R16").map((st) => {
+        const ties = tiesOf(view.fixtures, c, st);
+        return (
+          <section key={st} className="panel p-3">
+            <h3 className="mb-2 uppercase">{STAGE_NAMES[st]}</h3>
+            {ties.length === 0 ? <p className="text-sm italic text-muted-foreground">A definir</p> : (
+              <div className="grid gap-2 md:grid-cols-2">
+                {ties.map((t) => {
+                  const l1 = t.find((x) => x.leg !== 2)!, l2 = t.find((x) => x.leg === 2);
+                  const tieReady = (isShown(l1) && l1.played) && (!l2 || l2.skipped || (isShown(l2) && l2.played));
+                  const w = tieReady ? tieWinner(t) : null;
+                  const sc = (f: Fixture) => (f.skipped ? "disp." : isShown(f) && f.played ? `${f.hg} x ${f.ag}${f.ph != null ? ` (${f.ph}-${f.pa} p)` : ""}` : "- x -");
+                  const renderLeg = (label: string | null, f: Fixture) => (
+                    <span className="inline-flex flex-wrap items-center gap-1">
+                      {label && <span className="text-xs font-semibold text-muted-foreground">{label}:</span>}
+                      <span className={w === f.home ? "font-bold text-gold-deep" : ""}>{f.home}</span>
+                      <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold">{sc(f)}</span>
+                      <span className={w === f.away ? "font-bold text-gold-deep" : ""}>{f.away}</span>
+                    </span>
+                  );
+                  return (
+                    <div key={l1.tie} className={`rounded-md border border-border p-2.5 text-sm ${[l1.home, l1.away].includes(SANTOS) ? "bg-gold-soft" : ""}`}>
+                      {l2 ? (
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          {renderLeg("Ida", l1)}
+                          <span className="text-muted-foreground">|</span>
+                          {l2.skipped
+                            ? <span className="text-xs text-muted-foreground"><strong className="font-semibold">Volta:</strong> dispensada</span>
+                            : renderLeg("Volta", l2)}
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          {renderLeg(l1.neutral ? "Jogo único" : null, l1)}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
