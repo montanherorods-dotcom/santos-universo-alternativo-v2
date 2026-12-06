@@ -48,7 +48,7 @@ export const LIB_EXTRA_BY_COUNTRY: Record<string, string> = {
   ECU: "Barcelona-EQU", PER: "Sporting Cristal", VEN: "Caracas",
 };
 // Ano do último título continental de cada país dos 8 fixos (ajustado para reproduzir 2000: PAR e CHI).
-export const TITLE_YEARS_2000: Record<string, number> = { PAR: 1990, CHI: 1991, COL: 1995, URU: 1996 };
+export const TITLE_YEARS_2000: Record<string, number> = { CHI: 1991, PAR: 1990, COL: 1989, URU: 1988 };
 
 export const MER_2000 = {
   pre: ["Oriente Petrolero", "Cobreloa", "Millonarios", "Emelec", "Sportivo Luqueño", "Sporting Cristal", "Defensor", "Estudiantes de Mérida"],
