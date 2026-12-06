@@ -1660,7 +1660,7 @@ export function deleteRosterPlayer(s: State, playerId: string) {
   clearPendingLoan(s, playerId);
 }
 
-export function registerHistoricalTransfer(s: State, input: { season: number; semester: Semester; direction: "in" | "out"; player: Player; club: string; loan: boolean; kind?: TransferKind } }): { ok: true } | { ok: false; error: string } {
+export function registerHistoricalTransfer(s: State, input: { season: number; semester: Semester; direction: "in" | "out"; player: Player; club: string; loan: boolean; kind?: TransferKind }): { ok: true } | { ok: false; error: string } {
   const h = s.history.find((h) => h.season === input.season);
   if (!h || input.season === s.season) return { ok: false, error: "Temporada histórica não encontrada." };
   if (!input.club.trim()) return { ok: false, error: "Informe o clube." };
