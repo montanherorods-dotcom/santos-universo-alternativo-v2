@@ -6,10 +6,29 @@ import { Modal } from "./Modal";
 
 export function MergePlayersModal({ onClose }: { onClose: () => void }) {
   const { s, replace } = useSim();
-  const all: (Player & { where: string })[] = [
-    ...s.players.map((p) => ({ ...p, where: "Elenco" })),
-    ...(s.exPlayers ?? []).map((p) => ({ ...p, where: "Ex-atleta" })),
-  ].sort((a, b) => a.name.localeCompare(b.name));
+  const seen = new Set<string>();
+  const list: (Player & { where: string })[] = [];
+
+  for (const p of s.players) {
+    seen.add(p.id);
+    list.push({ ...p, where: "Elenco" });
+  }
+  for (const p of s.exPlayers ?? []) {
+    if (!seen.has(p.id)) {
+      seen.add(p.id);
+      list.push({ ...p, where: "Ex-atleta" });
+    }
+  }
+  for (const h of [...s.history].sort((a, b) => b.season - a.season)) {
+    for (const p of h.playersSnapshot ?? []) {
+      if (!seen.has(p.id)) {
+        seen.add(p.id);
+        list.push({ ...p, where: `Histórico ${h.season}` });
+      }
+    }
+  }
+
+  const all = list.sort((a, b) => a.name.localeCompare(b.name));
   const [a, setA] = useState("");
   const [b, setB] = useState("");
   const [primary, setPrimary] = useState<"a" | "b">("a");
@@ -17,6 +36,7 @@ export function MergePlayersModal({ onClose }: { onClose: () => void }) {
   const label = (p: Player & { where: string }) => `${p.name || "Sem nome"} · nº ${p.number} · ${p.birthYear} · ${p.where}`;
   const pa = all.find((p) => p.id === a);
   const pb = all.find((p) => p.id === b);
+
   const submit = () => {
     if (!pa || !pb) return;
     const main = primary === "a" ? pa : pb;
@@ -29,12 +49,14 @@ export function MergePlayersModal({ onClose }: { onClose: () => void }) {
     alert(`Fichas unificadas em "${main.name}".`);
     onClose();
   };
+
   const pick = (value: string, set: (v: string) => void, aria: string, exclude: string) => (
     <select aria-label={aria} className="field mt-1" value={value} onChange={(e) => { set(e.target.value); setError(null); }}>
       <option value="">Selecione…</option>
       {all.filter((p) => p.id !== exclude).map((p) => <option key={p.id} value={p.id}>{label(p)}</option>)}
     </select>
   );
+
   return (
     <Modal title="Unificar Atletas Duplicados" onClose={onClose}>
       <div className="space-y-3 text-sm">
@@ -44,8 +66,8 @@ export function MergePlayersModal({ onClose }: { onClose: () => void }) {
         {pa && pb && (
           <fieldset className="rounded-md border border-border p-3">
             <legend className="px-1 font-semibold">Ficha principal (prevalece)</legend>
-            <label className="flex items-center gap-2"><input type="radio" checked={primary === "a"} onChange={() => setPrimary("a")} />{pa.name}</label>
-            <label className="flex items-center gap-2"><input type="radio" checked={primary === "b"} onChange={() => setPrimary("b")} />{pb.name}</label>
+            <label className="flex items-center gap-2"><input type="radio" checked={primary === "a"} onChange={() => setPrimary("a")} />{pa.name} ({pa.where})</label>
+            <label className="flex items-center gap-2"><input type="radio" checked={primary === "b"} onChange={() => setPrimary("b")} />{pb.name} ({pb.where})</label>
           </fieldset>
         )}
         {error && <p role="alert" className="rounded-md border border-destructive bg-destructive/10 p-3 font-semibold text-destructive">{error}</p>}
