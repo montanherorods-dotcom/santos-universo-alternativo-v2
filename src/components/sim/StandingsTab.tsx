@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { SANTOS } from "@/sim/data";
+import { SANTOS, STATE_NAMES } from "@/sim/data";
 import { COMP_NAMES, STAGE_NAMES, archivedSeasonAsState, groupTables, isLegacySerieC, leagueTable, technicalRankOrder, tieWinner, tiesOf, type Comp, type Fixture, type Row } from "@/sim/engine";
+import { ALL_OTHER_UFS, activeSerieAUfs, cariocaTables, stateChampion, stateTable } from "@/sim/estaduais";
 import { useSim } from "@/sim/store";
 
 interface Category {
@@ -10,7 +11,7 @@ interface Category {
   subLabels?: Partial<Record<Comp, string>>;
 }
 const CATEGORIES: Category[] = [
-  { id: "EST", label: "Estaduais", comps: ["PAU"], subLabels: { PAU: "São Paulo · Paulista" } },
+  { id: "EST", label: "Estaduais", comps: ["PAU", "EST"], subLabels: { PAU: "São Paulo · Paulista", EST: "Demais Estaduais (26 UFs)" } },
   { id: "CONT", label: "Copas Continentais", comps: ["LIB", "MER"] },
   { id: "CDB", label: "Copa do Brasil", comps: ["CDB"] },
   { id: "BR", label: "Campeonato Brasileiro", comps: ["SA", "SB", "SC"] },
@@ -43,9 +44,46 @@ function Table({ rows, marks }: { rows: Row[]; marks?: (i: number) => string }) 
   );
 }
 
+function TieList({ ties, isShown }: { ties: Fixture[][]; isShown: (f: Fixture) => boolean }) {
+  if (ties.length === 0) return <p className="text-sm italic text-muted-foreground">A definir</p>;
+  return (
+    <div className="grid gap-2 md:grid-cols-2">
+      {ties.map((t) => {
+        const l1 = t.find((x) => x.leg !== 2)!, l2 = t.find((x) => x.leg === 2);
+        const tieReady = (isShown(l1) && l1.played) && (!l2 || l2.skipped || (isShown(l2) && l2.played));
+        const w = tieReady ? tieWinner(t) : null;
+        const sc = (f: Fixture) => (f.skipped ? "disp." : isShown(f) && f.played ? `${f.hg} x ${f.ag}${f.ph != null ? ` (${f.ph}-${f.pa} p)` : ""}` : "- x -");
+        const renderLeg = (label: string | null, f: Fixture) => (
+          <span className="inline-flex flex-wrap items-center gap-1">
+            {label && <span className="text-xs font-semibold text-muted-foreground">{label}:</span>}
+            <span className={w === f.home ? "font-bold text-gold-deep" : ""}>{f.home}</span>
+            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold">{sc(f)}</span>
+            <span className={w === f.away ? "font-bold text-gold-deep" : ""}>{f.away}</span>
+          </span>
+        );
+        return (
+          <div key={l1.tie} className={`rounded-md border border-border p-2.5 text-sm ${[l1.home, l1.away].includes(SANTOS) ? "bg-gold-soft" : ""}`}>
+            {l2 ? (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {renderLeg("Ida", l1)}
+                <span className="text-muted-foreground">|</span>
+                {l2.skipped ? <span className="text-xs text-muted-foreground"><strong className="font-semibold">Volta:</strong> dispensada</span> : renderLeg("Volta", l2)}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {renderLeg(l1.neutral ? "Jogo único" : null, l1)}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 export function StandingsTab() {
   const { s } = useSim();
   const [c, setC] = useState<Comp>("PAU");
+  const [uf, setUf] = useState<string>("RJ");
   const [selectedSeason, setSelectedSeason] = useState<number>(s.season);
   const archived = selectedSeason !== s.season ? s.history.find((h) => h.season === selectedSeason) : undefined;
   const view = archived ? archivedSeasonAsState(archived) : s;
@@ -66,31 +104,22 @@ export function StandingsTab() {
   };
   const archivedChamp = archived?.champions[c];
   const activeCategory = CATEGORIES.find((cat) => cat.comps.includes(c)) ?? CATEGORIES[0]!;
+  const activeUfs = activeSerieAUfs(view.participants.sa);
+  const hasStateGames = view.fixtures.some((f) => f.comp === "EST");
+  const estChamp = c === "EST" ? stateChampion(view, uf) : null;
 
   return (
     <div className="space-y-4">
       <div className="panel flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
         <span className="font-semibold uppercase text-gold-deep">Temporada consultada</span>
-        <select
-          aria-label="Selecionar temporada nas classificações"
-          className="field w-auto"
-          value={archived ? archived.season : s.season}
-          onChange={(e) => setSelectedSeason(Number(e.target.value))}
-        >
+        <select aria-label="Selecionar temporada nas classificações" className="field w-auto" value={archived ? archived.season : s.season} onChange={(e) => setSelectedSeason(Number(e.target.value))}>
           <option value={s.season}>{s.season} (Atual)</option>
-          {[...s.history].sort((a, b) => b.season - a.season).map((h) => (
-            <option key={h.season} value={h.season}>{h.season} (Arquivada)</option>
-          ))}
+          {[...s.history].sort((a, b) => b.season - a.season).map((h) => <option key={h.season} value={h.season}>{h.season} (Arquivada)</option>)}
         </select>
       </div>
       <nav aria-label="Categorias de classificação" className="flex gap-1 overflow-x-auto pb-1">
         {CATEGORIES.map((cat) => (
-          <button
-            key={cat.id}
-            onClick={() => setC(cat.comps.includes(c) ? c : cat.comps[0]!)}
-            aria-pressed={activeCategory.id === cat.id}
-            className={`btn whitespace-nowrap ${activeCategory.id === cat.id ? "btn-dark" : ""}`}
-          >
+          <button key={cat.id} onClick={() => setC(cat.comps.includes(c) ? c : cat.comps[0]!)} aria-pressed={activeCategory.id === cat.id} className={`btn whitespace-nowrap ${activeCategory.id === cat.id ? "btn-dark" : ""}`}>
             {cat.label}
           </button>
         ))}
@@ -98,43 +127,92 @@ export function StandingsTab() {
       {(activeCategory.comps.length > 1 || activeCategory.subLabels) && (
         <nav aria-label={`${activeCategory.label}: subopções`} className="panel flex flex-wrap gap-1 p-2">
           {activeCategory.comps.map((comp) => (
-            <button
-              key={comp}
-              onClick={() => setC(comp)}
-              aria-pressed={c === comp}
-              className={`btn py-1.5 text-xs ${c === comp ? "btn-gold" : ""}`}
-            >
+            <button key={comp} onClick={() => setC(comp)} aria-pressed={c === comp} className={`btn py-1.5 text-xs ${c === comp ? "btn-gold" : ""}`}>
               {activeCategory.subLabels?.[comp] ?? COMP_NAMES[comp]}
             </button>
           ))}
         </nav>
       )}
-      {archivedChamp && (
-        <div className="panel bg-gold-soft p-3 text-sm font-semibold">
-          🏆 Campeão {COMP_NAMES[c]} {archived?.season}: {archivedChamp}
+      {archivedChamp && c !== "EST" && (
+        <div className="panel bg-gold-soft p-3 text-sm font-semibold">🏆 Campeão {COMP_NAMES[c]} {archived?.season}: {archivedChamp}</div>
+      )}
+      {c === "EST" && (
+        <div className="space-y-4">
+          <div className="panel flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+            <label className="flex items-center gap-2 font-semibold uppercase text-gold-deep">
+              <span>Estado</span>
+              <select className="field w-auto" value={uf} onChange={(e) => setUf(e.target.value)}>
+                {ALL_OTHER_UFS.map((code) => (
+                  <option key={code} value={code}>
+                    {code} · {STATE_NAMES[code]} {activeUfs.has(code) ? "(Série A · 15 datas)" : "(Ranking + Final D30)"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {estChamp && <span className="font-bold text-gold-deep">🏆 Campeão {STATE_NAMES[uf]}: {estChamp}</span>}
+          </div>
+          {!hasStateGames ? (
+            <p className="panel p-4 text-sm text-muted-foreground">Os demais estaduais entram no calendário a partir da próxima temporada gerada (2006+).</p>
+          ) : uf === "RJ" && activeUfs.has("RJ") ? (
+            (() => {
+              const { gbA, gbB, trA, trB, geral } = cariocaTables(view);
+              return (
+                <>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <section className="panel p-3"><h3 className="mb-2 uppercase">Taça Guanabara · Grupo A</h3><Table rows={gbA} marks={(i) => i === 0 ? "text-gold-deep font-bold" : ""} /></section>
+                    <section className="panel p-3"><h3 className="mb-2 uppercase">Taça Guanabara · Grupo B</h3><Table rows={gbB} marks={(i) => i === 0 ? "text-gold-deep font-bold" : ""} /></section>
+                  </div>
+                  <section className="panel p-3"><h3 className="mb-2 uppercase">Final · Taça Guanabara</h3><TieList ties={tiesOf(view.fixtures, "EST", "RJ_GB_F")} isShown={isShown} /></section>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <section className="panel p-3"><h3 className="mb-2 uppercase">Taça Rio · Grupo A</h3><Table rows={trA} marks={(i) => i === 0 ? "text-gold-deep font-bold" : ""} /></section>
+                    <section className="panel p-3"><h3 className="mb-2 uppercase">Taça Rio · Grupo B</h3><Table rows={trB} marks={(i) => i === 0 ? "text-gold-deep font-bold" : ""} /></section>
+                  </div>
+                  <section className="panel p-3"><h3 className="mb-2 uppercase">Final · Taça Rio</h3><TieList ties={tiesOf(view.fixtures, "EST", "RJ_TR_F")} isShown={isShown} /></section>
+                  <section className="panel p-3">
+                    <h3 className="mb-2 uppercase">Classificação Geral (11 jogos de grupo · 12º rebaixado)</h3>
+                    <Table rows={geral} marks={(i) => i === geral.length - 1 ? "text-destructive font-bold" : ""} />
+                  </section>
+                  <section className="panel p-3"><h3 className="mb-2 uppercase">Final Carioca (Ida e Volta)</h3><TieList ties={tiesOf(view.fixtures, "EST", "RJ_F")} isShown={isShown} /></section>
+                </>
+              );
+            })()
+          ) : (
+            <>
+              <section className="panel p-3">
+                <h3 className="mb-2 uppercase">Classificação · {STATE_NAMES[uf]}</h3>
+                {!activeUfs.has(uf) && view.revealed < 30 && (
+                  <p className="mb-2 text-xs text-muted-foreground">Classificação final do ranking estadual (1º ao 8º) com final marcada para a Data 30 (15ª data dos estaduais).</p>
+                )}
+                <Table
+                  rows={stateTable(view, uf)}
+                  marks={(i) => {
+                    const len = stateTable(view, uf).length;
+                    if (uf === "MG") return i < 4 ? "text-gold-deep font-bold" : i >= len - 2 ? "text-destructive" : "";
+                    return i < 2 ? "text-gold-deep font-bold" : i === len - 1 ? "text-destructive" : "";
+                  }}
+                />
+              </section>
+              {uf === "MG" && activeUfs.has("MG") && (
+                <section className="panel p-3"><h3 className="mb-2 uppercase">Semifinal</h3><TieList ties={tiesOf(view.fixtures, "EST", "MG_SF")} isShown={isShown} /></section>
+              )}
+              <section className="panel p-3"><h3 className="mb-2 uppercase">Final · {STATE_NAMES[uf]}</h3><TieList ties={tiesOf(view.fixtures, "EST", `${uf}_F`)} isShown={isShown} /></section>
+            </>
+          )}
         </div>
       )}
       {c === "CDB" && (
         <details className="panel p-3 text-sm">
-          <summary className="cursor-pointer font-semibold uppercase text-gold-deep">
-            Ranking Técnico {view.season} · Critérios da Copa do Brasil
-          </summary>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Confrontos por cruzamento olímpico (1º x último vivo) com mando da volta para o melhor ranqueado e desempate por gol fora de casa antes dos pênaltis. Os representantes estaduais sem histórico são ordenados por sorteio.
-          </p>
+          <summary className="cursor-pointer font-semibold uppercase text-gold-deep">Ranking Técnico {view.season} · Critérios da Copa do Brasil</summary>
+          <p className="mt-2 text-xs text-muted-foreground">Confrontos por cruzamento olímpico (1º x último vivo) com mando da volta para o melhor ranqueado e desempate por gol fora de casa antes dos pênaltis.</p>
           <ol className="mt-2 grid gap-1 text-xs sm:grid-cols-2 md:grid-cols-4">
             {technicalRankOrder(view).map((team, idx) => (
-              <li key={team} className={`truncate rounded px-1.5 py-0.5 ${team === SANTOS ? "bg-gold-soft font-semibold" : "bg-muted/50"}`}>
-                {idx + 1}º {team}
-              </li>
+              <li key={team} className={`truncate rounded px-1.5 py-0.5 ${team === SANTOS ? "bg-gold-soft font-semibold" : "bg-muted/50"}`}>{idx + 1}º {team}</li>
             ))}
           </ol>
         </details>
       )}
       {(c === "PAU" || c === "SA" || c === "SB") && leagueRows && (
-        <section className="panel p-3"><h3 className="mb-2 uppercase">Classificação</h3>
-          <Table rows={leagueRows} marks={(i) => n(i, c === "PAU" ? view.participants.pau.length : 20)} />
-        </section>
+        <section className="panel p-3"><h3 className="mb-2 uppercase">Classificação</h3><Table rows={leagueRows} marks={(i) => n(i, c === "PAU" ? view.participants.pau.length : 20)} /></section>
       )}
       {groups && (
         <div className="grid gap-3 md:grid-cols-2">
@@ -149,56 +227,17 @@ export function StandingsTab() {
       {c === "SC" && !legacySC && (
         <div className="grid gap-3 md:grid-cols-2">
           {Object.entries(scSecondGroups).map(([g, rows]) => (
-            <section key={g} className="panel p-3"><h3 className="mb-2 uppercase">2ª Fase · Grupo {g}</h3>
-              <Table rows={rows} marks={(i) => i < 2 ? "text-gold-deep font-bold" : ""} />
-            </section>
+            <section key={g} className="panel p-3"><h3 className="mb-2 uppercase">2ª Fase · Grupo {g}</h3><Table rows={rows} marks={(i) => i < 2 ? "text-gold-deep font-bold" : ""} /></section>
           ))}
           {Object.keys(scSecondGroups).length === 0 && <p className="text-sm text-muted-foreground">2ª Fase · Grupos a definir.</p>}
         </div>
       )}
-      {KO_STAGES[c]?.filter((st) => c !== "SC" || legacySC || st !== "R16").map((st) => {
-        const ties = tiesOf(view.fixtures, c, st);
-        return (
-          <section key={st} className="panel p-3">
-            <h3 className="mb-2 uppercase">{STAGE_NAMES[st]}</h3>
-            {ties.length === 0 ? <p className="text-sm italic text-muted-foreground">A definir</p> : (
-              <div className="grid gap-2 md:grid-cols-2">
-                {ties.map((t) => {
-                  const l1 = t.find((x) => x.leg !== 2)!, l2 = t.find((x) => x.leg === 2);
-                  const tieReady = (isShown(l1) && l1.played) && (!l2 || l2.skipped || (isShown(l2) && l2.played));
-                  const w = tieReady ? tieWinner(t) : null;
-                  const sc = (f: Fixture) => (f.skipped ? "disp." : isShown(f) && f.played ? `${f.hg} x ${f.ag}${f.ph != null ? ` (${f.ph}-${f.pa} p)` : ""}` : "- x -");
-                  const renderLeg = (label: string | null, f: Fixture) => (
-                    <span className="inline-flex flex-wrap items-center gap-1">
-                      {label && <span className="text-xs font-semibold text-muted-foreground">{label}:</span>}
-                      <span className={w === f.home ? "font-bold text-gold-deep" : ""}>{f.home}</span>
-                      <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold">{sc(f)}</span>
-                      <span className={w === f.away ? "font-bold text-gold-deep" : ""}>{f.away}</span>
-                    </span>
-                  );
-                  return (
-                    <div key={l1.tie} className={`rounded-md border border-border p-2.5 text-sm ${[l1.home, l1.away].includes(SANTOS) ? "bg-gold-soft" : ""}`}>
-                      {l2 ? (
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          {renderLeg("Ida", l1)}
-                          <span className="text-muted-foreground">|</span>
-                          {l2.skipped
-                            ? <span className="text-xs text-muted-foreground"><strong className="font-semibold">Volta:</strong> dispensada</span>
-                            : renderLeg("Volta", l2)}
-                        </div>
-                      ) : (
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          {renderLeg(l1.neutral ? "Jogo único" : null, l1)}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        );
-      })}
+      {KO_STAGES[c]?.filter((st) => c !== "SC" || legacySC || st !== "R16").map((st) => (
+        <section key={st} className="panel p-3">
+          <h3 className="mb-2 uppercase">{STAGE_NAMES[st]}</h3>
+          <TieList ties={tiesOf(view.fixtures, c, st)} isShown={isShown} />
+        </section>
+      ))}
     </div>
   );
 }
