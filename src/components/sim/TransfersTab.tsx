@@ -155,7 +155,7 @@ function TransferOutModal({ season, semester, onClose }: { season: number; semes
   const roster = season === s.season ? s.players : [...new Map([...historicalRoster(s, season), ...historicalRoster(s, season - 1), ...s.players, ...(s.exPlayers ?? [])].map((p) => [p.id, p])).values()].sort((a, b) => a.name.localeCompare(b.name));
   const [playerId, setPlayerId] = useState(roster[0]?.id ?? "");
   const [club, setClub] = useState("");
-  const [loan, setLoan] = useState(false);
+  const [exitType, setExitType] = useState<"permanent" | "loan" | "loan_return_out">("permanent");
   const [exitSemester, setExitSemester] = useState<Semester>(semester);
   const [error, setError] = useState<string | null>(null);
   return <Modal title={`Registrar saída · ${season} / ${semester}º semestre`} onClose={onClose}>
@@ -163,13 +163,13 @@ function TransferOutModal({ season, semester, onClose }: { season: number; semes
       <label className="block text-sm">Atleta<select aria-label="Atleta da saída" className="field" value={playerId} onChange={(e) => setPlayerId(e.target.value)}>{roster.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <label className="block text-sm">Semestre da Saída<select aria-label="Semestre da Saída" className="field" value={exitSemester} onChange={(e) => setExitSemester(Number(e.target.value) as Semester)}><option value="1">1º Semestre</option><option value="2">2º Semestre</option></select></label>
       <label className="block text-sm">Clube de destino<input aria-label="Clube de destino" className="field" value={club} onChange={(e) => setClub(e.target.value)} /></label>
-      <label className="block text-sm">Tipo de saída<select className="field" value={loan ? "loan" : "permanent"} onChange={(e) => setLoan(e.target.value === "loan")}><option value="permanent">Saída definitiva</option><option value="loan">Empréstimo por 6 meses</option></select></label>
+      <label className="block text-sm">Tipo de saída<select className="field" value={exitType} onChange={(e) => setExitType(e.target.value as "permanent" | "loan" | "loan_return_out")}><option value="permanent">Saída definitiva</option><option value="loan">Empréstimo por 6 meses</option><option value="loan_return_out">Devolução ao clube de origem</option></select></label>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Button className="w-full" disabled={!playerId || !club.trim()} onClick={() => {
         const p = roster.find((p) => p.id === playerId); if (!p) return;
         const draft = structuredClone(s);
-        const result = season !== s.season ? registerHistoricalTransfer(draft, { season, semester: exitSemester, direction: "out", player: p, club, loan })
-          : loan ? registerLoanOut(draft, { playerId, semester: exitSemester, targetClub: club, retroactive: true }) : registerPermanentExit(draft, { playerId, semester: exitSemester, targetClub: club, retroactive: true });
+        const result = season !== s.season ? registerHistoricalTransfer(draft, { season, semester: exitSemester, direction: "out", player: p, club, loan: exitType === "loan", kind: exitType === "loan" ? "loan_out" : exitType === "loan_return_out" ? "loan_return_out" : "permanent_out" })
+          : exitType === "loan" ? registerLoanOut(draft, { playerId, semester: exitSemester, targetClub: club, retroactive: true }) : registerPermanentExit(draft, { playerId, semester: exitSemester, targetClub: club, retroactive: true, kind: exitType === "loan_return_out" ? "loan_return_out" : "permanent_out" });
         if (!result.ok) { setError(result.error); return; } replace(draft); onClose();
       }}><ArrowUpRight />Confirmar saída</Button>
     </div>
