@@ -1108,9 +1108,9 @@ function rosterSeasonPlayer(s: State, season: number, p: Player): Player {
   if (!departure && !legacyDeparture) return p;
   const returned = records.some((tr) => tr.semester === 2 && tr.direction === "in");
   const semesters = ensurePlayerSemesters(p);
-  semesters[1] = departure?.before?.semesters[1]?.club === SANTOS ? departure.before.semesters[1] : { club: SANTOS, kind: "owned" };
-  if (!returned) semesters[2] = { club: departure?.club ?? p.lastClub ?? "Sem clube", kind: "external" };
-  return { ...p, semesters };
+  semesters[input.semester] = { club, kind: "external" };
+  if (input.semester === 1) semesters[2] = { club, kind: "external" };
+  p.semesters = semesters;
 }
 
 /** Only Santos spells and outgoing loans belong on the semester roster. */
