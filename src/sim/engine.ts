@@ -1107,10 +1107,20 @@ function rosterSeasonPlayer(s: State, season: number, p: Player): Player {
   const legacyDeparture = !departure && p.leftSeason === season && p.leftSemester === 1;
   if (!departure && !legacyDeparture) return p;
   const returned = records.some((tr) => tr.semester === 2 && tr.direction === "in");
-  const semesters = ensurePlayerSemesters(p);
-  semesters[input.semester] = { club, kind: "external" };
-  if (input.semester === 1) semesters[2] = { club, kind: "external" };
-  p.semesters = semesters;
+  const club = departure?.club ?? p.lastClub ?? "Outro clube";
+  const isLoan = departure?.kind === "loan_out" || departure?.kind === "loan_out_renew";
+  const sem2: SemesterClubAssignment = returned
+    ? { club: SANTOS, kind: "owned" }
+    : isLoan
+      ? { club, kind: "loan_out", parentClub: SANTOS }
+      : { club, kind: "external" };
+  return {
+    ...p,
+    semesters: {
+      1: isLoan ? { club, kind: "loan_out", parentClub: SANTOS } : { club, kind: "external" },
+      2: sem2,
+    },
+  };
 }
 
 /** Only Santos spells and outgoing loans belong on the semester roster. */
@@ -1960,7 +1970,7 @@ export function registerPermanentExit(
 
   const before = transferBaseline(p, true);
   const semesters = ensurePlayerSemesters(p);
-  semesters[input.semester] = input.semester === 1 ? (semesters[1] ?? { club: SANTOS, kind: "owned" }) : { club, kind: "external" };
+  semesters[input.semester] = { club, kind: "external" };
   if (input.semester === 1) semesters[2] = { club, kind: "external" };
   p.semesters = semesters;
 
