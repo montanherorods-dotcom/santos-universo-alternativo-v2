@@ -8,16 +8,20 @@ interface Ctx { s: State; update: (fn: (d: State) => State | void) => void; repl
 const g = globalThis as unknown as { __simCtx?: React.Context<Ctx | null> };
 const SimCtx = (g.__simCtx ??= createContext<Ctx | null>(null));
 
+function cleanLegacyNames(data: unknown): unknown {
+  return JSON.parse(JSON.stringify(data).replace(/"América MG"/g, '"América-MG"'));
+}
+
 export function SimProvider({ children }: { children: ReactNode }) {
   const [s, setS] = useState<State | null>(null);
   useEffect(() => {
-    try { const raw = localStorage.getItem(KEY); setS(raw ? normalizeState(JSON.parse(raw)) : initialState()); }
+    try { const raw = localStorage.getItem(KEY); setS(raw ? normalizeState(cleanLegacyNames(JSON.parse(raw)) as State) : initialState()); }
     catch { setS(initialState()); }
   }, []);
   useEffect(() => { if (s) localStorage.setItem(KEY, JSON.stringify(s)); }, [s]);
   if (!s) return <div className="p-10 text-center text-muted-foreground">Carregando…</div>;
   const update = (fn: (d: State) => State | void) => setS((prev) => { if (!prev) return prev; const d = structuredClone(prev); return fn(d) ?? d; });
-  const replace = (next: State) => setS(normalizeState(next));
+  const replace = (next: State) => setS(normalizeState(cleanLegacyNames(next) as State));
   return <SimCtx.Provider value={{ s, update, replace }}>{children}</SimCtx.Provider>;
 }
 export function useSim() { const c = useContext(SimCtx); if (!c) throw new Error("SimProvider ausente"); return c; }
