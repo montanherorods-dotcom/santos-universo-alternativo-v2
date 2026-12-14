@@ -90,13 +90,13 @@ export function generateStateFixtures(s: State) {
       const first = tbl[0]!.team;
       const second = tbl[1]!.team;
       s.fixtures.push({
-        id: `EST|${uf}_F|${second}|${first}|30`,
+        id: `EST|${uf}_F|${first}|${second}|30`,
         date: 30,
         comp: "EST",
         stage: `${uf}_F`,
         group: uf,
-        home: second,
-        away: first,
+        home: first,
+        away: second,
         tie: `EST|${uf}_F`,
         leg: 0,
       });
@@ -168,8 +168,8 @@ export function advanceStateFixtures(s: State): boolean {
   const activeUfs = activeSerieAUfs(s.participants.sa);
   const has = (st: string) => s.fixtures.some((f) => f.comp === "EST" && f.stage === st);
   const done = (st: string) => { const g = s.fixtures.filter((f) => f.comp === "EST" && f.stage === st); return g.length > 0 && g.every((f) => f.played); };
-  const addSingleEst = (st: string, uf: string, best: string, second: string, d: number) => {
-    s.fixtures.push({ id: `EST|${st}|${second}|${best}|${d}`, date: d, comp: "EST", stage: st, group: uf, home: second, away: best, tie: `EST|${st}`, leg: 0 });
+    const addSingleEst = (st: string, uf: string, best: string, second: string, d: number) => {
+    s.fixtures.push({ id: `EST|${st}|${best}|${second}|${d}`, date: d, comp: "EST", stage: st, group: uf, home: best, away: second, tie: `EST|${st}`, leg: 0 });
   };
   const addTieEst = (st: string, uf: string, best: string, second: string, d1: number, d2: number) => {
     const tie = `EST|${st}|${second}|${best}`;
