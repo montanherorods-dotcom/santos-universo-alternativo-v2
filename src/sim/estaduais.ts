@@ -147,8 +147,9 @@ export function cariocaTables(s: State): { gbA: Row[]; gbB: Row[]; trA: Row[]; t
   const gBTeams = [...new Set(gbFx.filter((f) => f.group === "RJ-B").flatMap((f) => [f.home, f.away]))];
   const gbA = table(gATeams, gbFx.filter((f) => f.group === "RJ-A"));
   const gbB = table(gBTeams, gbFx.filter((f) => f.group === "RJ-B"));
-  const trA = table(gATeams, trFx);
-  const trB = table(gBTeams, trFx);
+  const trAll = table(rj, trFx);
+  const trA = trAll.filter((r) => gATeams.includes(r.team));
+  const trB = trAll.filter((r) => gBTeams.includes(r.team));
   const geral = table(rj, [...gbFx, ...trFx]);
   return { gbA, gbB, trA, trB, geral };
 }
