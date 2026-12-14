@@ -2,9 +2,8 @@ import { useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
 import { RATING_GROUPS, clubRating, ratingGroups, setClubRating, type RatingGroup, type RatingPreview } from "@/sim/engine";
 import { ensureStateLeagues } from "@/sim/estaduais";
-import { STATE_NAMES, stateOf } from "@/sim/data";
+import { STATE_NAMES, countryOf, stateOf } from "@/sim/data";
 import { useSim } from "@/sim/store";
-
 export function RatingsEditor({ preview }: { preview?: RatingPreview } = {}) {
   const { s, update } = useSim();
   const [open, setOpen] = useState(false);
@@ -44,16 +43,19 @@ export function RatingsEditor({ preview }: { preview?: RatingPreview } = {}) {
       return "Estadual";
     };
 
-    const getEst = (t: string): string => {
+        const getEst = (t: string): string => {
       if (p.pau.includes(t)) return "SP · Paulista";
       for (const [uf, teams] of Object.entries(leagues)) {
         if (teams.includes(t)) return `${uf} · ${STATE_NAMES[uf] ?? uf}`;
       }
+      const country = preview?.teamCountries?.[t] ?? s.teamCountries?.[t] ?? countryOf(t);
+      if (country !== "BRA" || t === p.europe) return "—";
       const uf = stateOf(t);
       if (uf === "SP") return "SP · Paulista";
       if (STATE_NAMES[uf]) return `${uf} · ${STATE_NAMES[uf]}`;
       return "—";
     };
+
 
     const lines: string[] = [
       `# ORIENTACOES PARA CALIBRACAO DE FORCAS - TEMPORADA ${targetYear}`,
