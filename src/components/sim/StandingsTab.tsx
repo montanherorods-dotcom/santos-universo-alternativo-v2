@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { SANTOS, STATE_NAMES } from "@/sim/data";
+import { SANTOS, STATE_NAMES, STATE_RELEGATION_SPOTS } from "@/sim/data";
 import { COMP_NAMES, STAGE_NAMES, archivedSeasonAsState, groupTables, isLegacySerieC, leagueTable, technicalRankOrder, tieWinner, tiesOf, type Comp, type Fixture, type Row } from "@/sim/engine";
-import { ALL_OTHER_UFS, activeSerieAUfs, cariocaTables, stateChampion, stateTable } from "@/sim/estaduais";
+import { ALL_OTHER_UFS, activeSerieAUfs, cariocaTables, ensurePaulistaA3, ensureStateSecondDivisions, stateChampion, stateDivisionLabel, stateTable } from "@/sim/estaduais";
+import { serieDChampion, serieDTables } from "@/sim/serieD";
 import { useSim } from "@/sim/store";
 
 interface Category {
@@ -11,16 +12,16 @@ interface Category {
   subLabels?: Partial<Record<Comp, string>>;
 }
 const CATEGORIES: Category[] = [
-  { id: "EST", label: "Estaduais", comps: ["PAU", "EST"], subLabels: { PAU: "São Paulo · Paulista", EST: "Demais Estaduais (26 UFs)" } },
+  { id: "EST", label: "Estaduais", comps: ["PAU", "EST"], subLabels: { PAU: "São Paulo · Paulista A1 / A2 / A3", EST: "Demais Estaduais (26 UFs · A1 / A2)" } },
   { id: "CONT", label: "Copas Continentais", comps: ["LIB", "MER"] },
   { id: "CDB", label: "Copa do Brasil", comps: ["CDB"] },
-  { id: "BR", label: "Campeonato Brasileiro", comps: ["SA", "SB", "SC"] },
+  { id: "BR", label: "Campeonato Brasileiro", comps: ["SA", "SB", "SC", "SD"] },
   { id: "REC", label: "Recopa", comps: ["REC"] },
   { id: "MUN", label: "Mundial", comps: ["MUN"] },
 ];
 const KO_STAGES: Record<string, string[]> = {
-  LIB: ["QF", "SF", "F"], MER: ["PRE", "QF", "SF", "F"], CDB: ["PRE", "F1", "F2", "F3", "QF", "SF", "F"],
-  SA: ["QF", "SF", "F"], SB: ["QF", "SF", "F"], SC: ["R16", "QF", "SF", "F"], MUN: ["F"], REC: ["F"],
+  LIB: ["QF", "SF", "F"], MER: ["PRE", "QF", "SF", "F"], CDB: ["PRE", "F1", "F2", "F3", "QF", "SF", "F", "SEL"],
+  SA: ["QF", "SF", "F"], SB: ["QF", "SF", "F"], SC: ["R16", "QF", "SF", "F"], SD: ["SF", "F", "SEL"], MUN: ["F"], REC: ["F"],
 };
 
 function Table({ rows, marks }: { rows: Row[]; marks?: (i: number) => string }) {
@@ -90,11 +91,13 @@ export function StandingsTab() {
   const isShown = (f: Fixture) => f.date <= view.revealed || Boolean(f.played);
   const groups = c === "LIB" || c === "MER" || c === "SC"
     ? (archived ? archived.standings[c === "LIB" ? "lib" : c === "MER" ? "mer" : "sc"] : groupTables(view, c))
-    : null;
+    : c === "SD"
+      ? serieDTables(view, "G")
+      : null;
   const leagueRows = c === "PAU" || c === "SA" || c === "SB"
     ? (archived ? archived.standings[c === "PAU" ? "pau" : c === "SA" ? "sa" : "sb"] : leagueTable(view, c))
     : null;
-  const scSecondGroups = c === "SC" ? groupTables(view, "SC", "G2") : {};
+  const scSecondGroups = c === "SC" ? groupTables(view, "SC", "G2") : c === "SD" ? serieDTables(view, "G2") : {};
   const legacySC = isLegacySerieC(view.fixtures);
   const n = (i: number, len: number) => {
     if (c === "PAU") return i === 0 ? "text-gold-deep font-bold" : i >= len - 2 ? "text-destructive" : "";
@@ -102,11 +105,14 @@ export function StandingsTab() {
     if (c === "SB") return i < 8 ? "text-gold-deep font-bold" : i >= len - 5 ? "text-destructive" : "";
     return "";
   };
-  const archivedChamp = archived?.champions[c];
+  const archivedChamp = c === "SD" ? serieDChampion(view) : archived?.champions[c];
   const activeCategory = CATEGORIES.find((cat) => cat.comps.includes(c)) ?? CATEGORIES[0]!;
   const activeUfs = activeSerieAUfs(view.participants.sa);
   const hasStateGames = view.fixtures.some((f) => f.comp === "EST");
   const estChamp = c === "EST" ? stateChampion(view, uf) : null;
+  const secondDivs = ensureStateSecondDivisions(view.participants);
+  const a2RowsFor = (code: string): Row[] => view.stateTables?.[`${code}_A2`] ?? (secondDivs[code] ?? []).map((team) => ({ team, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, pts: 0 }));
+  const spA3Rows: Row[] = view.stateTables?.["SP_A3"] ?? ensurePaulistaA3(view.participants).map((team) => ({ team, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, pts: 0 }));
 
   return (
     <div className="space-y-4">
@@ -134,7 +140,7 @@ export function StandingsTab() {
         </nav>
       )}
       {archivedChamp && c !== "EST" && (
-        <div className="panel bg-gold-soft p-3 text-sm font-semibold">🏆 Campeão {COMP_NAMES[c]} {archived?.season}: {archivedChamp}</div>
+        <div className="panel bg-gold-soft p-3 text-sm font-semibold">🏆 Campeão {COMP_NAMES[c]} {view.season}: {archivedChamp}</div>
       )}
       {c === "EST" && (
         <div className="space-y-4">
@@ -144,12 +150,12 @@ export function StandingsTab() {
               <select className="field w-auto" value={uf} onChange={(e) => setUf(e.target.value)}>
                 {ALL_OTHER_UFS.map((code) => (
                   <option key={code} value={code}>
-                    {code} · {STATE_NAMES[code]} {activeUfs.has(code) ? "(Série A · 15 datas)" : "(Ranking + Final D30)"}
+                    {code} · {stateDivisionLabel(code, "A1")} {activeUfs.has(code) ? "(Série A · 15 datas)" : "(Ranking + Final D27)"}
                   </option>
                 ))}
               </select>
             </label>
-            {estChamp && <span className="font-bold text-gold-deep">🏆 Campeão {STATE_NAMES[uf]}: {estChamp}</span>}
+            {estChamp && <span className="font-bold text-gold-deep">🏆 Campeão {stateDivisionLabel(uf, "A1")}: {estChamp}</span>}
           </div>
           {!hasStateGames ? (
             <p className="panel p-4 text-sm text-muted-foreground">Os demais estaduais entram no calendário a partir da próxima temporada gerada (2006+).</p>
@@ -169,41 +175,43 @@ export function StandingsTab() {
                   </div>
                   <section className="panel p-3"><h3 className="mb-2 uppercase">Final · Taça Rio</h3><TieList ties={tiesOf(view.fixtures, "EST", "RJ_TR_F")} isShown={isShown} /></section>
                   <section className="panel p-3">
-                    <h3 className="mb-2 uppercase">Classificação Geral (11 jogos de grupo · 12º rebaixado)</h3>
+                    <h3 className="mb-2 uppercase">Carioca A1 · Classificação Geral (11j · 12º rebaixado se sem vaga A/B/C)</h3>
                     <Table rows={geral} marks={(i) => i === geral.length - 1 ? "text-destructive font-bold" : ""} />
                   </section>
-                  <section className="panel p-3"><h3 className="mb-2 uppercase">Final Carioca (Ida e Volta)</h3><TieList ties={tiesOf(view.fixtures, "EST", "RJ_F")} isShown={isShown} /></section>
+                  <section className="panel p-3"><h3 className="mb-2 uppercase">Final Carioca A1 (Ida e Volta)</h3><TieList ties={tiesOf(view.fixtures, "EST", "RJ_F")} isShown={isShown} /></section>
                 </>
               );
             })()
           ) : (
             <>
               <section className="panel p-3">
-                <h3 className="mb-2 uppercase">Classificação · {STATE_NAMES[uf]}</h3>
-                {!activeUfs.has(uf) && view.revealed < 30 && (
-                  <p className="mb-2 text-xs text-muted-foreground">Classificação final do ranking estadual (1º ao 8º) com final marcada para a Data 30 (15ª data dos estaduais).</p>
-                )}
+                <h3 className="mb-2 uppercase">{stateDivisionLabel(uf, "A1")} (Clubes das Séries A/B/C imunes à queda)</h3>
                 <Table
                   rows={stateTable(view, uf)}
                   marks={(i) => {
                     const len = stateTable(view, uf).length;
-                    if (uf === "MG") return i < 4 ? "text-gold-deep font-bold" : i >= len - 2 ? "text-destructive" : "";
-                    return i < 2 ? "text-gold-deep font-bold" : i === len - 1 ? "text-destructive" : "";
+                    const drop = STATE_RELEGATION_SPOTS[uf] ?? 1;
+                    if (uf === "MG") return i < 4 ? "text-gold-deep font-bold" : i >= len - drop ? "text-destructive" : "";
+                    return i < 2 ? "text-gold-deep font-bold" : i >= len - drop ? "text-destructive" : "";
                   }}
                 />
               </section>
               {uf === "MG" && activeUfs.has("MG") && (
-                <section className="panel p-3"><h3 className="mb-2 uppercase">Semifinal</h3><TieList ties={tiesOf(view.fixtures, "EST", "MG_SF")} isShown={isShown} /></section>
+                <section className="panel p-3"><h3 className="mb-2 uppercase">Semifinal · Mineiro A1</h3><TieList ties={tiesOf(view.fixtures, "EST", "MG_SF")} isShown={isShown} /></section>
               )}
-              <section className="panel p-3"><h3 className="mb-2 uppercase">Final · {STATE_NAMES[uf]}</h3><TieList ties={tiesOf(view.fixtures, "EST", `${uf}_F`)} isShown={isShown} /></section>
+              <section className="panel p-3"><h3 className="mb-2 uppercase">Final · {stateDivisionLabel(uf, "A1")}</h3><TieList ties={tiesOf(view.fixtures, "EST", `${uf}_F`)} isShown={isShown} /></section>
             </>
           )}
+          <section className="panel p-3">
+            <h3 className="mb-2 uppercase">{stateDivisionLabel(uf, "A2")} · 16 Clubes (Sem rebaixamento · Acesso à A1)</h3>
+            <Table rows={a2RowsFor(uf)} marks={(i) => i < (STATE_RELEGATION_SPOTS[uf] ?? 1) ? "text-gold-deep font-bold" : ""} />
+          </section>
         </div>
       )}
       {c === "CDB" && (
         <details className="panel p-3 text-sm">
           <summary className="cursor-pointer font-semibold uppercase text-gold-deep">Ranking Técnico {view.season} · Critérios da Copa do Brasil</summary>
-          <p className="mt-2 text-xs text-muted-foreground">Confrontos por cruzamento olímpico (1º x último vivo) com mando da volta para o melhor ranqueado e desempate por gol fora de casa antes dos pênaltis.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Confrontos por cruzamento olímpico (1º x último vivo) com mando da volta para o melhor ranqueado. A partir de 2008, a Seletiva para o ano seguinte ocorre nas Datas 53 e 54.</p>
           <ol className="mt-2 grid gap-1 text-xs sm:grid-cols-2 md:grid-cols-4">
             {technicalRankOrder(view).map((team, idx) => (
               <li key={team} className={`truncate rounded px-1.5 py-0.5 ${team === SANTOS ? "bg-gold-soft font-semibold" : "bg-muted/50"}`}>{idx + 1}º {team}</li>
@@ -212,29 +220,41 @@ export function StandingsTab() {
         </details>
       )}
       {(c === "PAU" || c === "SA" || c === "SB") && leagueRows && (
-        <section className="panel p-3"><h3 className="mb-2 uppercase">Classificação</h3><Table rows={leagueRows} marks={(i) => n(i, c === "PAU" ? view.participants.pau.length : 20)} /></section>
+        <section className="panel p-3"><h3 className="mb-2 uppercase">{c === "PAU" ? "Paulista A1 · Classificação" : "Classificação"}</h3><Table rows={leagueRows} marks={(i) => n(i, c === "PAU" ? view.participants.pau.length : 20)} /></section>
+      )}
+      {c === "PAU" && (
+        <div className="grid gap-3 md:grid-cols-2">
+          <section className="panel p-3">
+            <h3 className="mb-2 uppercase">Paulista A2 · 16 Clubes (Sobem 2 para A1 · Caem 2 para A3)</h3>
+            <Table rows={a2RowsFor("SP")} marks={(i) => i < 2 ? "text-gold-deep font-bold" : i >= 14 ? "text-destructive" : ""} />
+          </section>
+          <section className="panel p-3">
+            <h3 className="mb-2 uppercase">Paulista A3 · 16 Clubes (Sobem 2 para A2 · Sem queda)</h3>
+            <Table rows={spA3Rows} marks={(i) => i < 2 ? "text-gold-deep font-bold" : ""} />
+          </section>
+        </div>
       )}
       {groups && (
         <div className="grid gap-3 md:grid-cols-2">
           {Object.entries(groups).map(([g, rows]) => (
-            <section key={g} className="panel p-3"><h3 className="mb-2 uppercase">{c === "SC" && !legacySC ? "1ª Fase · " : ""}Grupo {g}</h3>
-              <Table rows={rows} marks={(i) => (c === "SC" ? (i < 4 ? "text-gold-deep font-bold" : "") : c === "LIB" ? (i < 2 ? "text-gold-deep font-bold" : i === 2 ? "text-muted-foreground font-bold" : "") : i === 0 ? "text-gold-deep font-bold" : "")} />
+            <section key={g} className="panel p-3"><h3 className="mb-2 uppercase">{(c === "SC" && !legacySC) || c === "SD" ? "1ª Fase · " : ""}Grupo {g}</h3>
+              <Table rows={rows} marks={(i) => (c === "SC" ? (i < 4 ? "text-gold-deep font-bold" : i >= 6 ? "text-destructive" : "") : c === "SD" ? (i < 2 ? "text-gold-deep font-bold" : "") : c === "LIB" ? (i < 2 ? "text-gold-deep font-bold" : i === 2 ? "text-muted-foreground font-bold" : "") : i === 0 ? "text-gold-deep font-bold" : "")} />
             </section>
           ))}
           {Object.keys(groups).length === 0 && <p className="text-sm text-muted-foreground">Grupos a definir.</p>}
         </div>
       )}
-      {c === "SC" && !legacySC && (
+      {(c === "SC" && !legacySC) || c === "SD" ? (
         <div className="grid gap-3 md:grid-cols-2">
           {Object.entries(scSecondGroups).map(([g, rows]) => (
-            <section key={g} className="panel p-3"><h3 className="mb-2 uppercase">2ª Fase · Grupo {g}</h3><Table rows={rows} marks={(i) => i < 2 ? "text-gold-deep font-bold" : ""} /></section>
+            <section key={g} className="panel p-3"><h3 className="mb-2 uppercase">2ª Fase · Grupo {g}</h3><Table rows={rows} marks={(i) => c === "SD" ? (i === 0 ? "text-gold-deep font-bold" : i <= 2 ? "text-primary font-semibold" : "") : (i < 2 ? "text-gold-deep font-bold" : "")} /></section>
           ))}
           {Object.keys(scSecondGroups).length === 0 && <p className="text-sm text-muted-foreground">2ª Fase · Grupos a definir.</p>}
         </div>
-      )}
-      {KO_STAGES[c]?.filter((st) => c !== "SC" || legacySC || st !== "R16").map((st) => (
+      ) : null}
+      {KO_STAGES[c]?.filter((st) => (c !== "SC" || legacySC || st !== "R16") && (c !== "CDB" || st !== "SEL" || view.season >= 2008)).map((st) => (
         <section key={st} className="panel p-3">
-          <h3 className="mb-2 uppercase">{STAGE_NAMES[st]}</h3>
+          <h3 className="mb-2 uppercase">{st === "SEL" && c === "SD" ? "Seletiva Série D (2ºs x 3ºs · Vencedores sobem à Série C)" : st === "SEL" && c === "CDB" ? "Seletiva Copa do Brasil (Datas 53 e 54)" : STAGE_NAMES[st]}</h3>
           <TieList ties={tiesOf(view.fixtures, c, st)} isShown={isShown} />
         </section>
       ))}
