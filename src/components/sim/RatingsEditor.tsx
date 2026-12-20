@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
 import { RATING_GROUPS, clubRating, ratingGroups, setClubRating, type RatingGroup, type RatingPreview } from "@/sim/engine";
-import { ensureStateLeagues } from "@/sim/estaduais";
+import { ensurePaulistaA3, ensureStateLeagues, ensureStateSecondDivisions, stateDivisionLabel } from "@/sim/estaduais";
 import { STATE_NAMES, countryOf, stateOf } from "@/sim/data";
 import { useSim } from "@/sim/store";
+
 export function RatingsEditor({ preview }: { preview?: RatingPreview } = {}) {
   const { s, update } = useSim();
   const [open, setOpen] = useState(false);
@@ -19,14 +20,18 @@ export function RatingsEditor({ preview }: { preview?: RatingPreview } = {}) {
 
   const exportRatingsCsv = () => {
     const p = preview?.participants ?? s.participants;
-    const leagues = ensureStateLeagues(p);
+    const leaguesA1 = ensureStateLeagues(p);
+    const leaguesA2 = ensureStateSecondDivisions(p);
+    const spA3 = ensurePaulistaA3(p);
     const scSet = new Set([...p.scReleg, ...p.scReps.map((r) => r.team)]);
     const allTeams = new Set<string>([
       ...p.sa,
       ...p.sb,
       ...scSet,
       ...p.pau,
-      ...Object.values(leagues).flat(),
+      ...Object.values(leaguesA1).flat(),
+      ...Object.values(leaguesA2).flat(),
+      ...spA3,
       ...p.lib,
       ...p.merPre,
       ...p.mer,
@@ -40,29 +45,34 @@ export function RatingsEditor({ preview }: { preview?: RatingPreview } = {}) {
       if (scSet.has(t)) return p.lib.includes(t) ? "Série C + Libertadores" : "Série C";
       if (p.lib.includes(t)) return "Libertadores";
       if (p.merPre.includes(t) || p.mer.includes(t)) return "Mercosul";
-      return "Estadual";
+      if (spA3.includes(t)) return "Paulista A3";
+      for (const [uf, teams] of Object.entries(leaguesA2)) {
+        if (teams.includes(t)) return stateDivisionLabel(uf, "A2");
+      }
+      return "Estadual A1 / Série D";
     };
 
-        const getEst = (t: string): string => {
-      if (p.pau.includes(t)) return "SP · Paulista";
-      for (const [uf, teams] of Object.entries(leagues)) {
-        if (teams.includes(t)) return `${uf} · ${STATE_NAMES[uf] ?? uf}`;
+    const getEst = (t: string): string => {
+      if (p.pau.includes(t)) return "SP · Paulista A1";
+      if (leaguesA2.SP?.includes(t)) return "SP · Paulista A2";
+      if (spA3.includes(t)) return "SP · Paulista A3";
+      for (const [uf, teams] of Object.entries(leaguesA1)) {
+        if (teams.includes(t)) return `${uf} · ${stateDivisionLabel(uf, "A1")}`;
+      }
+      for (const [uf, teams] of Object.entries(leaguesA2)) {
+        if (teams.includes(t)) return `${uf} · ${stateDivisionLabel(uf, "A2")}`;
       }
       const country = preview?.teamCountries?.[t] ?? s.teamCountries?.[t] ?? countryOf(t);
       if (country !== "BRA" || t === p.europe) return "—";
       const uf = stateOf(t);
-      if (uf === "SP") return "SP · Paulista";
-      if (STATE_NAMES[uf]) return `${uf} · ${STATE_NAMES[uf]}`;
+      if (STATE_NAMES[uf]) return `${uf} · ${stateDivisionLabel(uf, "A1")}`;
       return "—";
     };
-
-
     const lines: string[] = [
       `# ORIENTACOES PARA CALIBRACAO DE FORCAS - TEMPORADA ${targetYear}`,
       `# 1) SERIE A: Fazer paralelo historico com o desempenho no Campeonato Brasileiro de 30 anos atras (${baseYear30}). ALERTE explicitamente se algum clube da nossa Serie A nao disputou o Brasileiro de ${baseYear30}.`,
-      `# 2) DEMAIS CLUBES (Serie B, Serie C, Estaduais, Libertadores, Mercosul e Mundial): Analisar o desempenho real da temporada ${targetYear}.`,
+      `# 2) DEMAIS CLUBES (Serie B, Serie C, Estaduais A1/A2/A3, Serie D, Libertadores, Mercosul e Mundial): Analisar o desempenho real da temporada ${targetYear} com sobreposicao organica entre divisoes.`,
       `# 3) FORMULA DO MOTOR DO JOGO (POISSON): diff = (ForcaCasa - ForcaFora) / 22 | GolsCasaBase = 1.2 * exp(diff * 0.6) + 0.3 | GolsForaBase = 1.0 * exp(-diff * 0.6).`,
-      `# 4) REGUA RECOMENDADA (44 a 92) PARA REALISMO SEM EXCESSO DE ZEBRAS E SEM RESULTADOS PRAGMATICOS: Elite Serie A / Mundial: 82-92 | Meio Serie A / Fortes Sul-Americanos: 73-81 | Base Serie A / Favoritos Serie B: 65-72 | Meio Serie B: 57-64 | Serie C / Estaduais: 44-56.`,
       `# Edite apenas a coluna Forca (numeros inteiros de 1 a 99) e importe este arquivo de volta no simulador.`,
       "Clube;Forca;Competicao;Estadual",
     ];
@@ -79,7 +89,7 @@ export function RatingsEditor({ preview }: { preview?: RatingPreview } = {}) {
     a.download = `forcas-clubes-${targetYear}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    setMsg(`Planilha forcas-clubes-${targetYear}.csv exportada com ${sorted.length} clubes e orientações.`);
+    setMsg(`Planilha forcas-clubes-${targetYear}.csv exportada com ${sorted.length} clubes.`);
   };
 
   const handleImportCsv = (file: File) => {
