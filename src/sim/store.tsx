@@ -1,15 +1,19 @@
 import type React from "react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { NAME_MIGRATIONS } from "./data";
 import { initialState, normalizeState, type State } from "./engine";
 
 const KEY = "santos-sim-2000-v1";
 interface Ctx { s: State; update: (fn: (d: State) => State | void) => void; replace: (s: State) => void }
-// Keep one context instance across hot reloads so provider and consumers always match.
 const g = globalThis as unknown as { __simCtx?: React.Context<Ctx | null> };
 const SimCtx = (g.__simCtx ??= createContext<Ctx | null>(null));
 
 function cleanLegacyNames(data: unknown): unknown {
-  return JSON.parse(JSON.stringify(data).replace(/"América MG"/g, '"América-MG"'));
+  let json = JSON.stringify(data);
+  for (const [oldName, newName] of Object.entries(NAME_MIGRATIONS)) {
+    json = json.split(`"${oldName}"`).join(`"${newName}"`);
+  }
+  return JSON.parse(json);
 }
 
 export function SimProvider({ children }: { children: ReactNode }) {
