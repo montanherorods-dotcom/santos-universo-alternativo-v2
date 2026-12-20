@@ -303,17 +303,18 @@ export function initialState(): State {
 
 // ---------- calendário (54 datas: 1-27 1º Semestre | 28-54 2º Semestre) ----------
 export const pauDate = (round: number) => estDate(round);
-const GROUP_DATES =;
+const GROUP_DATES = Array.of(4, 6, 8, 10, 12, 14);
+const p2 = (a: number, b: number): [number, number] => [a, b];
 export const KO_DATES: Record<string, Record<string, [number, number]>> = {
-  CDB: { PRE:, SEL:, F1:, F2:, F3:, QF:, SF:, F: [26, 27] },
-  LIB: { QF:, SF:, F: [26, 27] },
-  MER: { PRE:, QF:, SF:, F: [26, 27] },
-  SA: { QF:, SF:, F: [51, 52] },
-  SB: { QF:, SF:, F: [51, 52] },
-  SC: { QF:, SF:, F: [52, 53] },
-  SD: { SF:, SEL:, F: [51, 52] },
+  CDB: { PRE: p2(1, 2), SEL: p2(53, 54), F1: p2(4, 6), F2: p2(8, 10), F3: p2(12, 14), QF: p2(16, 18), SF: p2(20, 22), F: p2(26, 27) },
+  LIB: { QF: p2(16, 18), SF: p2(20, 22), F: p2(26, 27) },
+  MER: { PRE: p2(1, 2), QF: p2(16, 18), SF: p2(20, 22), F: p2(26, 27) },
+  SA: { QF: p2(47, 48), SF: p2(49, 50), F: p2(51, 52) },
+  SB: { QF: p2(47, 48), SF: p2(49, 50), F: p2(51, 52) },
+  SC: { QF: p2(48, 49), SF: p2(50, 51), F: p2(52, 53) },
+  SD: { SF: p2(49, 50), SEL: p2(49, 50), F: p2(51, 52) },
 };
-const LEGACY_SC_DATES: Record<string, [number, number]> = { R16:, QF:, SF:, F: [51, 52] };
+const LEGACY_SC_DATES: Record<string, [number, number]> = { R16: p2(45, 46), QF: p2(47, 48), SF: p2(49, 50), F: p2(51, 52) };
 export const isLegacySerieC = (fixtures: Fixture[]) => fixtures.some((f) => f.comp === "SC" && f.stage === "R16");
 const CHAIN: Record<string, string[]> = {
   CDB: ["F1", "F2", "F3", "QF", "SF", "F"], LIB: ["QF", "SF", "F"], MER: ["QF", "SF", "F"],
