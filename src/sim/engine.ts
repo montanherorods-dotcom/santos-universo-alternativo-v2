@@ -3,15 +3,17 @@ import {
   LIB_EXTRA_BY_COUNTRY, MER_2000, PAULISTA_2000, REAL_2000, REAL_DIV_2000, SANTOS, SERIE_A_2000,
   SERIE_B_2000, SERIE_C_RELEG_2000, STATE_REPS_2000, TITLE_YEARS_2000, initialRatings, type StateRep,
 } from "./data";
-import historicalRecovery from "./historical-recovery.json"; import { advanceStateFixtures, computeAutoSerieCReps, ensureStateLeagues, generateStateFixtures, stateChampion, stateRelegated, suggestStatePromotions } from "./estaduais";
+import historicalRecovery from "./historical-recovery.json";
+import { advanceStateFixtures, computeAutoSerieCReps, ensureStateLeagues, estDate, generateStateFixtures, stateChampion, stateRelegated, suggestStatePromotions } from "./estaduais";
+import { advanceSerieDFixtures, buildRegionalGroups, generateSerieDFixtures } from "./serieD";
 
-export type Comp = "PAU" | "EST" | "LIB" | "MER" | "CDB" | "SA" | "SB" | "SC" | "MUN" | "REC";
+export type Comp = "PAU" | "EST" | "LIB" | "MER" | "CDB" | "SA" | "SB" | "SC" | "SD" | "MUN" | "REC";
 export const COMP_NAMES: Record<Comp, string> = {
   PAU: "Paulista", EST: "Estaduais", LIB: "Libertadores", MER: "Mercosul", CDB: "Copa do Brasil", SA: "Série A",
-  SB: "Série B", SC: "Série C", MUN: "Mundial", REC: "Recopa do Brasil",
+  SB: "Série B", SC: "Série C", SD: "Série D", MUN: "Mundial", REC: "Recopa do Brasil",
 };
 export const STAGE_NAMES: Record<string, string> = {
-  L: "Rodada", G: "Grupos", PRE: "Preliminar", F1: "1ª Fase", F2: "2ª Fase", F3: "Oitavas", R16: "Oitavas",
+  L: "Rodada", G: "Grupos", G2: "2ª Fase", PRE: "Preliminar", SEL: "Seletiva", F1: "1ª Fase", F2: "2ª Fase", F3: "Oitavas", R16: "Oitavas",
   QF: "Quartas", SF: "Semifinal", F: "Final",
 };
 
@@ -21,7 +23,7 @@ export interface Fixture {
   played?: boolean; skipped?: boolean; tie?: string; leg?: 0 | 1 | 2; seed?: string; neutral?: boolean;
 }
 export type Semester = 1 | 2;
-export const LAST_FIRST_SEMESTER_DATE = 30;
+export const LAST_FIRST_SEMESTER_DATE = 27;
 export const SEMESTER_META: Record<Semester, { label: string; title: string; comps: Comp[]; description: string }> = {
   1: {
     label: "1º Semestre",
@@ -281,7 +283,7 @@ export function teamCountry(s: Pick<State, "teamCountries">, team: string): stri
   return s.teamCountries?.[team] ?? countryOf(team);
 }
 
-export const LAST_DATE = 57;
+export const LAST_DATE = 54;
 
 export function initialState(): State {
   return {
@@ -297,6 +299,229 @@ export function initialState(): State {
     titleYears: { ...TITLE_YEARS_2000 }, ratings: initialRatings(), archive: [], history: [],
     technicalRanking: [...SERIE_A_2000, ...SERIE_B_2000, ...SERIE_C_RELEG_2000, ...STATE_REPS_2000.map((r) => r.team)],
   };
+}
+
+// ---------- calendário (54 datas: 1-27 1º Semestre | 28-54 2º Semestre) ----------
+export const pauDate = (round: number) => estDate(round);
+const GROUP_DATES =;
+export const KO_DATES: Record<string, Record<string, [number, number]>> = {
+  CDB: { PRE:, SEL:, F1:, F2:, F3:, QF:, SF:, F: [26, 27] },
+  LIB: { QF:, SF:, F: [26, 27] },
+  MER: { PRE:, QF:, SF:, F: [26, 27] },
+  SA: { QF:, SF:, F: [51, 52] },
+  SB: { QF:, SF:, F: [51, 52] },
+  SC: { QF:, SF:, F: [52, 53] },
+  SD: { SF:, SEL:, F: [51, 52] },
+};
+const LEGACY_SC_DATES: Record<string, [number, number]> = { R16:, QF:, SF:, F: [51, 52] };
+export const isLegacySerieC = (fixtures: Fixture[]) => fixtures.some((f) => f.comp === "SC" && f.stage === "R16");
+const CHAIN: Record<string, string[]> = {
+  CDB: ["F1", "F2", "F3", "QF", "SF", "F"], LIB: ["QF", "SF", "F"], MER: ["QF", "SF", "F"],
+  SA: ["QF", "SF", "F"], SB: ["QF", "SF", "F"], SC: ["QF", "SF", "F"],
+};
+
+export function dateSlots(d: number, fixtures: Fixture[] = []): { comp: Comp; label: string }[] {
+  const out: { comp: Comp; label: string }[] = [];
+  if (d <= 27) {
+    const ri = [1, 2, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27].indexOf(d);
+    if (ri >= 0) out.push({ comp: "PAU", label: `Rodada ${ri + 1}` });
+    const gi = GROUP_DATES.indexOf(d);
+    if (gi >= 0) { out.push({ comp: "LIB", label: `Grupos R${gi + 1}` }); out.push({ comp: "MER", label: `Grupos R${gi + 1}` }); }
+    for (const c of ["CDB", "LIB", "MER"] as Comp[]) {
+      for (const [st, [a, b]] of Object.entries(KO_DATES[c]!)) {
+        if (st === "SEL") continue;
+        if (a === d) out.push({ comp: c, label: `${STAGE_NAMES[st]} (ida)` });
+        if (b === d) out.push({ comp: c, label: `${STAGE_NAMES[st]} (volta)` });
+      }
+    }
+  } else if (d <= 53) {
+    const r = d - 27;
+    for (const c of ["SA", "SB"] as Comp[]) {
+      if (r <= 19) out.push({ comp: c, label: `Rodada ${r}` });
+      else for (const [st, [a, b]] of Object.entries(KO_DATES[c]!)) {
+        if (a === d) out.push({ comp: c, label: `${STAGE_NAMES[st]} (ida)` });
+        if (b === d) out.push({ comp: c, label: `${STAGE_NAMES[st]} (volta)` });
+      }
+    }
+    const legacySC = isLegacySerieC(fixtures);
+    if (r <= 14) out.push({ comp: "SC", label: `${legacySC ? "Grupos" : "1ª Fase"} R${r}` });
+    else if (!legacySC && r <= 20) out.push({ comp: "SC", label: `2ª Fase R${r - 14}` });
+    else for (const [st, [a, b]] of Object.entries(legacySC ? LEGACY_SC_DATES : KO_DATES["SC"] ?? {})) {
+      if (a === d) out.push({ comp: "SC", label: `${STAGE_NAMES[st]} (ida)` });
+      if (b === d) out.push({ comp: "SC", label: `${STAGE_NAMES[st]} (volta)` });
+    }
+    if (r <= 15) out.push({ comp: "SD", label: `1ª Fase R${r}` });
+    else if (r <= 21) out.push({ comp: "SD", label: `2ª Fase R${r - 15}` });
+    else if (d === 49 || d === 50) out.push({ comp: "SD", label: d === 49 ? "Semifinal / Seletiva (ida)" : "Semifinal / Seletiva (volta)" });
+    else if (d === 51 || d === 52) out.push({ comp: "SD", label: d === 51 ? "Final (ida)" : "Final (volta)" });
+  }
+  if (d === 53) out.push({ comp: "REC", label: "Final (campo neutro)" });
+  if (d === 54) out.push({ comp: "MUN", label: "Final (campo neutro)" });
+  if (d === 53 || d === 54) out.push({ comp: "CDB", label: d === 53 ? "Seletiva Copa do Brasil (ida)" : "Seletiva Copa do Brasil (volta)" });
+  return out;
+}
+// ---------- utilidades ----------
+export function shuffle<T>(a: T[]): T[] {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j]!, b[i]!]; }
+  return b;
+}
+const HOME_PATTERNS: Record<number, string> = {
+  4: "001000",
+  8: "0010101010100010001010100000",
+  16: "001010101010101000100110101101001010010000101110101010001010111000100000101111100000001000111110100000001101010101010101",
+  20: "0010101010101010101000100001101011110100001000010010111111000000000110001111100010110011101001001000001100111010110010000001001101101100110110011010000111001010000101100011010101010101010101",
+};
+
+export function roundRobin(teams: string[]): [string, string][][] {
+  const a = [...teams];
+  if (a.length < 2) return [];
+  if (a.length % 2) a.push("BYE");
+  const n = a.length;
+  const m = n / 2;
+  const pattern = HOME_PATTERNS[n];
+  const rounds: [string, string][][] = [];
+  for (let r = 0; r < n - 1; r++) {
+    const pr: [string, string][] = [];
+    for (let i = 0; i < m; i++) {
+      const first = a[i]!;
+      const second = a[n - 1 - i]!;
+      if (first === "BYE" || second === "BYE") continue;
+      const firstHome = pattern ? pattern[r * m + i] === "1" : (r + i) % 2 === 0;
+      pr.push(firstHome ? [first, second] : [second, first]);
+    }
+    rounds.push(pr);
+    a.splice(1, 0, a.pop()!);
+  }
+  return rounds;
+}
+function drawGroups(teams: string[], n = 4, getCountry: (t: string) => string = countryOf): string[][] {
+  const size = teams.length / n;
+  for (let t = 0; t < 2000; t++) {
+    const s = shuffle(teams); const g: string[][] = Array.from({ length: n }, () => []);
+    let ok = true;
+    s.sort((a, b) => Number(getCountry(b) === "BRA") - Number(getCountry(a) === "BRA"));
+    for (const team of s) {
+      const opts = g.filter((x) => x.length < size && !x.some((y) => getCountry(y) === getCountry(team)));
+      if (!opts.length) { ok = false; break; }
+      opts[Math.floor(Math.random() * opts.length)]!.push(team);
+    }
+    if (ok) return g;
+  }
+  return Array.from({ length: n }, (_, i) => teams.slice(i * size, (i + 1) * size));
+}
+const fid = (c: string, st: string, h: string, a: string, d: number) => `${c}|${st}|${h}|${a}|${d}`;
+const GL = ["A", "B", "C", "D"];
+
+function addGroups(s: State, comp: Comp, groups: string[][], dates: number[], stage = "G", double = true, labels = GL) {
+  groups.forEach((g, gi) => {
+    const rr = roundRobin(g);
+    const returnRounds = [...rr].reverse().map((r) => r.map(([h, a]) => [a, h] as [string, string]));
+    const rounds = double ? [...rr, ...returnRounds] : rr;
+    rounds.forEach((r, ri) => r.forEach(([h, a]) => s.fixtures.push({
+      id: fid(comp, stage, h, a, dates[ri]!), date: dates[ri]!, comp, stage, group: labels[gi]!, round: ri + 1, home: h, away: a,
+    })));
+  });
+}
+function addTie(s: State, comp: Comp, stage: string, a: string, b: string, seed?: string) {
+  const dates = comp === "SC" && isLegacySerieC(s.fixtures) ? LEGACY_SC_DATES[stage] : KO_DATES[comp]?.[stage];
+  if (!dates) return;
+  const [d1, d2] = dates;
+  const tie = `${comp}|${stage}|${a}|${b}`;
+  s.fixtures.push({ id: fid(comp, stage, a, b, d1), date: d1, comp, stage, home: a, away: b, tie, leg: 1, ...(seed ? { seed } : {}) });
+  s.fixtures.push({ id: fid(comp, stage, b, a, d2), date: d2, comp, stage, home: b, away: a, tie, leg: 2, ...(seed ? { seed } : {}) });
+}
+function addSingle(s: State, comp: Comp, a: string, b: string, d: number) {
+  s.fixtures.push({ id: fid(comp, "F", a, b, d), date: d, comp, stage: "F", home: a, away: b, tie: `${comp}|F`, leg: 0, neutral: true });
+}
+
+export const scTeams = (p: Participants) => [...p.scReleg, ...p.scReps.map((r) => r.team)];
+export function cdbTeams(p: Participants): string[] {
+  const cont = new Set([...p.lib, ...p.mer, ...p.merPre]);
+  return [...p.sa, ...p.sb, ...scTeams(p)].filter((t) => !cont.has(t));
+}
+
+export function technicalRankOrder(s: State): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (t: string) => { if (!seen.has(t)) { seen.add(t); out.push(t); } };
+  for (const t of s.technicalRanking ?? []) add(t);
+  for (const t of [...s.participants.sa, ...s.participants.sb, ...scTeams(s.participants)]) add(t);
+  return out;
+}
+
+export function sortByTechnicalRanking(s: State, teams: string[]): string[] {
+  const order = technicalRankOrder(s);
+  const rank = new Map<string, number>(order.map((t, i) => [t, i]));
+  return [...teams].sort((a, b) => {
+    const ra = rank.get(a);
+    const rb = rank.get(b);
+    if (ra != null && rb != null) return ra - rb;
+    if (ra != null) return -1;
+    if (rb != null) return 1;
+    return (s.ratings[b] ?? 55) - (s.ratings[a] ?? 55) || a.localeCompare(b);
+  });
+}
+
+export function buildCdbPairs(s: State, teams: string[]): [string, string][] {
+  const sorted = sortByTechnicalRanking(s, teams);
+  const pairs: [string, string][] = [];
+  const half = Math.floor(sorted.length / 2);
+  for (let i = 0; i < half; i++) {
+    const better = sorted[i]!;
+    const worse = sorted[sorted.length - 1 - i]!;
+    pairs.push([worse, better]);
+  }
+  return pairs;
+}
+
+export function generateSeason(s: State) {
+  s.fixtures = []; s.revealed = 0; s.sumulas = {};
+  for (const p of s.players) delete p.discipline;
+  const p = s.participants;
+  if (!s.technicalRanking?.length || (s.history?.length ?? 0) === 0) {
+    const stateRepOrder = shuffle(p.scReps.map((r) => r.team));
+    s.technicalRanking = [...p.sa, ...p.sb, ...p.scReleg, ...stateRepOrder].filter((t, i, arr) => arr.indexOf(t) === i);
+  }
+  roundRobin(shuffle(p.pau)).forEach((r, ri) => r.forEach(([h, a]) => s.fixtures.push({
+    id: fid("PAU", "L", h, a, pauDate(ri + 1)), date: pauDate(ri + 1), comp: "PAU", stage: "L", round: ri + 1, home: h, away: a,
+  })));
+  addGroups(s, "LIB", drawGroups(p.lib, 4, (t) => teamCountry(s, t)), GROUP_DATES);
+  for (let i = 0; i < p.merPre.length; i += 2) {
+    const pair: [string, string] = [p.merPre[i]!, p.merPre[i + 1]!];
+    const [a, b] = Math.random() < 0.5 ? pair : [pair[1], pair[0]];
+    addTie(s, "MER", "PRE", a, b);
+  }
+  const cdb = cdbTeams(p);
+  const savedSelWinners = (p as Participants & { cdbSelWinners?: string[] }).cdbSelWinners;
+  if (s.season >= 2009 && savedSelWinners && savedSelWinners.length > 0) {
+    const qualified = sortByTechnicalRanking(s, [...cdb, ...savedSelWinners]).slice(0, 64);
+    for (const [worse, better] of buildCdbPairs(s, qualified)) addTie(s, "CDB", "F1", worse, better);
+  } else {
+    const extra = cdb.length - 64;
+    if (extra > 0) {
+      const stateRepSet = new Set(p.scReps.map((r) => r.team));
+      const drawn = shuffle(cdb.filter((t) => stateRepSet.has(t))).slice(0, extra * 2);
+      for (let i = 0; i < drawn.length; i += 2) {
+        const pair: [string, string] = [drawn[i]!, drawn[i + 1]!];
+        const [a, b] = Math.random() < 0.5 ? pair : [pair[1], pair[0]];
+        addTie(s, "CDB", "PRE", a, b);
+      }
+    } else {
+      const qualified = sortByTechnicalRanking(s, cdb).slice(0, 64);
+      for (const [worse, better] of buildCdbPairs(s, qualified)) addTie(s, "CDB", "F1", worse, better);
+    }
+  }
+  const ld = Array.from({ length: 19 }, (_, i) => 28 + i);
+  addGroups(s, "SA", [shuffle(p.sa)], ld, "L", false);
+  addGroups(s, "SB", [shuffle(p.sb)], ld, "L", false);
+  const scGroups = s.season >= 2008 ? buildRegionalGroups(scTeams(p), 4) : [0, 1, 2, 3].map((i) => shuffle(scTeams(p)).slice(i * 8, i * 8 + 8));
+  addGroups(s, "SC", scGroups, Array.from({ length: 14 }, (_, i) => 28 + i));
+  s.fixtures.forEach((f) => { if (f.comp === "SA" || f.comp === "SB") delete f.group; });
+  generateStateFixtures(s);
+  if (s.season >= 2008) generateSerieDFixtures(s);
+  s.started = true;
+  advance(s);
 }
 
 // ---------- calendário ----------
@@ -702,7 +927,7 @@ function olympicPairs(ranked: string[]): [string, string][] {
 export function advance(s: State) {
   let changed = true;
   while (changed) {
-    changed = advanceStateFixtures(s);
+    changed = advanceStateFixtures(s) || advanceSerieDFixtures(s);
     const has = (c: Comp, st: string) => s.fixtures.some((f) => f.comp === c && f.stage === st);
     const stageDone = (c: Comp, st: string) => { const t = tiesOf(s.fixtures, c, st); return t.length > 0 && t.every((x) => tieWinner(x) !== null); };
     const winners = (c: Comp, st: string) => tiesOf(s.fixtures, c, st).map((t) => tieWinner(t)!);
@@ -751,7 +976,7 @@ export function advance(s: State) {
         const row = key ? g[key]?.[position] : undefined;
         return row ? [row.team] : [];
       }));
-      addGroups(s, "SC", crossed, [45, 46, 47, 48, 49, 50], "G2", true, ["1", "2", "3", "4"]);
+      addGroups(s, "SC", crossed, [42, 43, 44, 45, 46, 47], "G2", true, ["1", "2", "3", "4"]);
       changed = true;
     }
     if (!legacySC && !has("SC", "QF") && done("SC", "G2")) {
@@ -776,14 +1001,25 @@ export function advance(s: State) {
         koStage(c, ch[i + 1]!, pairs, c === "SA" || c === "SB" || (c === "SC" && legacySC)); changed = true;
       }
     }
-    const lc = champion(s, "LIB");
-    if (lc && !has("MUN", "F")) { addSingle(s, "MUN", lc, s.participants.europe, 57); changed = true; }
+        const lc = champion(s, "LIB");
+    if (lc && !has("MUN", "F")) { addSingle(s, "MUN", lc, s.participants.europe, 54); changed = true; }
     const ac = champion(s, "SA"), cc = champion(s, "CDB");
     if (ac && cc && !has("REC", "F")) {
       let opp = cc;
       if (cc === ac) { const f = tiesOf(s.fixtures, "SA", "F")[0]![0]!; opp = f.home === ac ? f.away : f.home; }
-      addSingle(s, "REC", ac, opp, 56); changed = true;
+      addSingle(s, "REC", ac, opp, 53); changed = true;
     }
+    if (s.season >= 2008 && !has("CDB", "SEL") && s.revealed >= 52) {
+      const used = new Set([...s.participants.sa, ...s.participants.sb, ...scTeams(s.participants), ...s.participants.lib, ...s.participants.mer, ...s.participants.merPre]);
+      const sdPools = s.fixtures.filter((f) => f.comp === "SD").flatMap((f) => [f.home, f.away]);
+      const pool = shuffle([...new Set(sdPools.filter((t) => !used.has(t)))]);
+      const needPairs = Math.max(0, 64 - cdbTeams(s.participants).length);
+      for (let i = 0; i + 1 < pool.length && i < needPairs * 2; i += 2) {
+        addTie(s, "CDB", "SEL", pool[i]!, pool[i + 1]!);
+      }
+      if (needPairs > 0) changed = true;
+    }
+
   }
 }
 
