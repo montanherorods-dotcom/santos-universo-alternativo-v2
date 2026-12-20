@@ -21,7 +21,7 @@ export function stateDivisionLabel(uf: string, div: "A1" | "A2" | "A3"): string 
   return `${STATE_COMP_TITLES[uf] ?? STATE_NAMES[uf] ?? uf} ${div}`;
 }
 
-export const EST_S1_DATES =;
+export const EST_S1_DATES = Array.of(1, 2, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27);
 export function estDate(round: number): number {
   return EST_S1_DATES[Math.max(0, Math.min(14, round - 1))] ?? 27;
 }
