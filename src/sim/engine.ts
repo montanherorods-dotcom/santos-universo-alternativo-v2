@@ -524,27 +524,6 @@ export function generateSeason(s: State) {
   s.started = true;
   advance(s);
 }
-
-// ---------- calendário ----------
-export const pauDate = (round: number) => (round < 15 ? 2 * round - 1 : 30);
-const GROUP_DATES = [6, 8, 10, 12, 14, 16];
-export const KO_DATES: Record<string, Record<string, [number, number]>> = {
-  CDB: { PRE: [2, 4], F1: [6, 8], F2: [10, 12], F3: [14, 16], QF: [18, 20], SF: [22, 24], F: [28, 29] },
-  LIB: { QF: [18, 20], SF: [22, 24], F: [28, 29] },
-  MER: { PRE: [2, 4], QF: [18, 20], SF: [22, 24], F: [28, 29] },
-  SA: { QF: [50, 51], SF: [52, 53], F: [54, 55] },
-  SB: { QF: [50, 51], SF: [52, 53], F: [54, 55] },
-  SC: { QF: [51, 52], SF: [53, 54], F: [55, 56] },
-};
-const LEGACY_SC_DATES: Record<string, [number, number]> = { R16: [45, 46], QF: [47, 48], SF: [49, 50], F: [51, 52] };
-export const isLegacySerieC = (fixtures: Fixture[]) => fixtures.some((f) => f.comp === "SC" && f.stage === "R16");
-const CHAIN: Record<string, string[]> = {
-  CDB: ["F1", "F2", "F3", "QF", "SF", "F"], LIB: ["QF", "SF", "F"], MER: ["QF", "SF", "F"],
-  SA: ["QF", "SF", "F"], SB: ["QF", "SF", "F"], SC: ["QF", "SF", "F"],
-};
-
-/** O que está programado em cada data (para mostrar "A definir"). */
-
 // ---------- tabelas ----------
 export interface Row { team: string; j: number; v: number; e: number; d: number; gp: number; gc: number; pts: number }
 export function table(teams: string[], fx: Fixture[]): Row[] {
