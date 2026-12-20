@@ -1,7 +1,30 @@
-import { STATE_LEAGUES_2000, STATE_NAMES, STATE_PROMO_POOLS, stateOf, type StateRep } from "./data";
+import {
+  PAULISTA_C_2008, REGIONAL_UF_ORDER, STATE_LEAGUES_2000, STATE_NAMES,
+  STATE_PROMO_POOLS, STATE_RELEGATION_SPOTS, STATE_SECOND_DIVISIONS_2008, stateOf, type StateRep,
+} from "./data";
 import { roundRobin, shuffle, table, tieWinner, tiesOf, type Fixture, type Participants, type Row, type State } from "./engine";
 
-export const ALL_OTHER_UFS = Object.keys(STATE_LEAGUES_2000);
+export const ALL_OTHER_UFS = Object.keys(STATE_LEAGUES_2000).filter((uf) => uf !== "SP");
+export const ALL_27_UFS = ["SP", ...ALL_OTHER_UFS];
+
+/** Nomenclatura estadual oficial sem conflito com Brasileirão: A1, A2 (27 estados) e A3 (SP). */
+export const STATE_COMP_TITLES: Record<string, string> = {
+  SP: "Paulista", RJ: "Carioca", MG: "Mineiro", RS: "Gaúcho", PR: "Paranaense",
+  BA: "Baiano", PE: "Pernambucano", GO: "Goiano", SC: "Catarinense", CE: "Cearense",
+  PA: "Paraense", AL: "Alagoano", RN: "Potiguar", MA: "Maranhense", DF: "Brasiliense",
+  ES: "Capixaba", PB: "Paraibano", PI: "Piauiense", SE: "Sergipano", MT: "Mato-Grossense",
+  MS: "Sul-Mato-Grossense", AM: "Amazonense", AC: "Acreano", AP: "Amapaense",
+  RO: "Rondoniense", RR: "Roraimense", TO: "Tocantinense",
+};
+
+export function stateDivisionLabel(uf: string, div: "A1" | "A2" | "A3"): string {
+  return `${STATE_COMP_TITLES[uf] ?? STATE_NAMES[uf] ?? uf} ${div}`;
+}
+
+export const EST_S1_DATES =;
+export function estDate(round: number): number {
+  return EST_S1_DATES[Math.max(0, Math.min(14, round - 1))] ?? 27;
+}
 
 export function activeSerieAUfs(sa: string[]): Set<string> {
   const ufs = new Set<string>();
@@ -41,10 +64,33 @@ export function ensureStateLeagues(p: Participants): Record<string, string[]> {
   return out;
 }
 
-function estDate(round: number): number {
-  return round < 15 ? 2 * round - 1 : 30;
+export function ensureStateSecondDivisions(p: Participants): Record<string, string[]> {
+  const custom = (p as Participants & { stateSecondLeagues?: Record<string, string[]> }).stateSecondLeagues ?? {};
+  const out: Record<string, string[]> = {};
+  for (const uf of ALL_27_UFS) {
+    const topSet = new Set(uf === "SP" ? p.pau : (p.stateLeagues?.[uf] ?? STATE_LEAGUES_2000[uf] ?? []));
+    const list: string[] = [];
+    const add = (t: string) => {
+      const clean = t.trim();
+      if (clean && !topSet.has(clean) && !list.includes(clean) && list.length < 16) list.push(clean);
+    };
+    for (const t of custom[uf] ?? []) add(t);
+    for (const t of STATE_SECOND_DIVISIONS_2008[uf] ?? []) add(t);
+    out[uf] = list;
+  }
+  return out;
 }
 
+export function ensurePaulistaA3(p: Participants): string[] {
+  const custom = (p as Participants & { paulistaA3?: string[] }).paulistaA3 ?? [];
+  const blocked = new Set([...p.pau, ...ensureStateSecondDivisions(p).SP]);
+  const out: string[] = [];
+  for (const t of [...custom, ...PAULISTA_C_2008]) {
+    const clean = t.trim();
+    if (clean && !blocked.has(clean) && !out.includes(clean) && out.length < 16) out.push(clean);
+  }
+  return out;
+}
 function generateWeightedTable(s: State, teams: string[]): Row[] {
   const rows = new Map<string, Row>(teams.map((t) => [t, { team: t, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, pts: 0 }]));
   const rr = roundRobin(shuffle(teams));
@@ -74,6 +120,7 @@ function generateWeightedTable(s: State, teams: string[]): Row[] {
   }
   return [...rows.values()].sort((x, y) => y.pts - x.pts || y.v - x.v || (y.gp - y.gc) - (x.gp - x.gc) || y.gp - x.gp || x.team.localeCompare(y.team));
 }
+
 export function generateStateFixtures(s: State) {
   const leagues = ensureStateLeagues(s.participants);
   s.participants.stateLeagues = leagues;
@@ -90,15 +137,9 @@ export function generateStateFixtures(s: State) {
       const first = tbl[0]!.team;
       const second = tbl[1]!.team;
       s.fixtures.push({
-        id: `EST|${uf}_F|${first}|${second}|30`,
-        date: 30,
-        comp: "EST",
-        stage: `${uf}_F`,
-        group: uf,
-        home: first,
-        away: second,
-        tie: `EST|${uf}_F`,
-        leg: 0,
+        id: `EST|${uf}_F|${first}|${second}|27`,
+        date: 27, comp: "EST", stage: `${uf}_F`, group: uf,
+        home: first, away: second, tie: `EST|${uf}_F`, leg: 0,
       });
       continue;
     }
@@ -136,6 +177,14 @@ export function generateStateFixtures(s: State) {
       })));
     }
   }
+
+  // Série A2 Estadual (27 estados, 16 clubes cada) + Paulista A3 (16 clubes)
+  const secondDivs = ensureStateSecondDivisions(s.participants);
+  for (const uf of ALL_27_UFS) {
+    const teamsA2 = secondDivs[uf] ?? [];
+    if (teamsA2.length >= 2) stateTables[`${uf}_A2`] = generateWeightedTable(s, teamsA2);
+  }
+  stateTables["SP_A3"] = generateWeightedTable(s, ensurePaulistaA3(s.participants));
   s.stateTables = stateTables;
 }
 export function cariocaTables(s: State): { gbA: Row[]; gbB: Row[]; trA: Row[]; trB: Row[]; geral: Row[] } {
@@ -164,11 +213,10 @@ export function stateTable(s: State, uf: string): Row[] {
 
 export function advanceStateFixtures(s: State): boolean {
   let changed = false;
-  const leagues = ensureStateLeagues(s.participants);
   const activeUfs = activeSerieAUfs(s.participants.sa);
   const has = (st: string) => s.fixtures.some((f) => f.comp === "EST" && f.stage === st);
   const done = (st: string) => { const g = s.fixtures.filter((f) => f.comp === "EST" && f.stage === st); return g.length > 0 && g.every((f) => f.played); };
-    const addSingleEst = (st: string, uf: string, best: string, second: string, d: number) => {
+  const addSingleEst = (st: string, uf: string, best: string, second: string, d: number) => {
     s.fixtures.push({ id: `EST|${st}|${best}|${second}|${d}`, date: d, comp: "EST", stage: st, group: uf, home: best, away: second, tie: `EST|${st}`, leg: 0 });
   };
   const addTieEst = (st: string, uf: string, best: string, second: string, d1: number, d2: number) => {
@@ -251,18 +299,31 @@ export function stateChampion(s: State, uf: string): string | null {
 }
 
 export function stateRelegated(s: State, uf: string): string[] {
-  const t = stateTable(s, uf).map((r) => r.team);
+  const t = (uf === "SP"
+    ? table(s.participants.pau, s.fixtures.filter((f) => f.comp === "PAU" && f.stage === "L"))
+    : stateTable(s, uf)
+  ).map((r) => r.team);
   if (t.length === 0) return [];
-  return uf === "MG" ? t.slice(-2) : t.slice(-1);
+  const need = STATE_RELEGATION_SPOTS[uf] ?? 1;
+  const protectedNational = new Set([
+    ...s.participants.sa,
+    ...s.participants.sb,
+    ...s.participants.scReleg,
+    ...s.participants.scReps.map((r) => r.team),
+  ]);
+  const eligible = t.filter((team) => !protectedNational.has(team));
+  return (eligible.length >= need ? eligible : t).slice(-need);
 }
 
 export function suggestStatePromotions(s: State): Record<string, string[]> {
   const leagues = ensureStateLeagues(s.participants);
+  const secondDivs = ensureStateSecondDivisions(s.participants);
   const out: Record<string, string[]> = {};
   for (const uf of ALL_OTHER_UFS) {
-    const need = uf === "MG" ? 2 : 1;
+    const need = STATE_RELEGATION_SPOTS[uf] ?? 1;
     const current = new Set(leagues[uf] ?? []);
-    const pool = (STATE_PROMO_POOLS[uf] ?? []).filter((t) => !current.has(t));
+    const tblA2 = s.stateTables?.[`${uf}_A2`]?.map((r) => r.team) ?? secondDivs[uf] ?? [];
+    const pool = tblA2.filter((t) => !current.has(t));
     out[uf] = pool.slice(0, need);
   }
   return out;
@@ -282,6 +343,20 @@ export function computeAutoSerieCReps(s: State, nextSA: string[], nextSB: string
     const best = pool.find((t) => !blocked.has(t));
     return { uf: r.uf, team: best ?? r.team };
   });
+}
+
+export function computeSerieDTeams(s: State, nextSA: string[], nextSB: string[], nextSC: string[]): string[] {
+  const national = new Set([...nextSA, ...nextSB, ...nextSC]);
+  const leagues = ensureStateLeagues(s.participants);
+  const out: string[] = [];
+  for (const uf of REGIONAL_UF_ORDER) {
+    const topTeams = uf === "SP" ? s.participants.pau : (leagues[uf] ?? []);
+    const relegated = new Set(stateRelegated(s, uf));
+    for (const t of topTeams) {
+      if (!national.has(t) && !relegated.has(t) && !out.includes(t)) out.push(t);
+    }
+  }
+  return out.slice(0, 128);
 }
 
 export function stateDisplayTitle(uf: string): string {
