@@ -72,6 +72,12 @@ export function advanceSerieDFixtures(s: State): boolean {
     const g = s.fixtures.filter((f) => (f.comp as string) === "SD" && f.stage === st);
     return g.length > 0 && g.every((f) => f.played);
   };
+
+  if (s.season >= 2008 && !has("G") && s.revealed >= 27) {
+    delete (s.participants as typeof s.participants & { sd?: string[] }).sd;
+    generateSerieDFixtures(s);
+    if (has("G")) changed = true;
+  }
   const addTieSD = (stage: string, a: string, b: string, d1: number, d2: number, seed?: string) => {
     const tie = `SD|${stage}|${a}|${b}`;
     s.fixtures.push({ id: `SD|${stage}|${a}|${b}|${d1}`, date: d1, comp: "SD" as Fixture["comp"], stage, home: a, away: b, tie, leg: 1, ...(seed ? { seed } : {}) });
