@@ -5,7 +5,7 @@ import {
 } from "./data";
 import historicalRecovery from "./historical-recovery.json";
 import { advanceStateFixtures, computeAutoSerieCReps, ensureStateLeagues, estDate, generateStateFixtures, stateChampion, stateRelegated, suggestStatePromotions } from "./estaduais";
-import { advanceSerieDFixtures, buildRegionalGroups, generateSerieDFixtures } from "./serieD";
+import { advanceSerieDFixtures, buildRegionalGroups } from "./serieD";
 import { advanceForeignLeagues, advanceForeignYear, generateForeignSeason, uclChampion } from "./foreignLeagues";
 
 export type Comp = "PAU" | "EST" | "LIB" | "MER" | "CDB" | "SA" | "SB" | "SC" | "SD" | "MUN" | "REC";
