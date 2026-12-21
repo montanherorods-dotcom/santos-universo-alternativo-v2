@@ -181,13 +181,7 @@ export function generateStateFixtures(s: State) {
   }
 
   // Série A2 Estadual (27 estados, 16 clubes cada) + Paulista A3 (16 clubes)
-  const secondDivs = ensureStateSecondDivisions(s.participants);
-  for (const uf of ALL_27_UFS) {
-    const teamsA2 = secondDivs[uf] ?? [];
-    if (teamsA2.length >= 2) stateTables[`${uf}_A2`] = generateWeightedTable(s, teamsA2);
-  }
-  stateTables["SP_A3"] = generateWeightedTable(s, ensurePaulistaA3(s.participants));
-  s.stateTables = stateTables;
+    delete s.stateTables;
 }
 export function cariocaTables(s: State): { gbA: Row[]; gbB: Row[]; trA: Row[]; trB: Row[]; geral: Row[] } {
   const leagues = ensureStateLeagues(s.participants);
@@ -215,6 +209,21 @@ export function stateTable(s: State, uf: string): Row[] {
 
 export function advanceStateFixtures(s: State): boolean {
   let changed = false;
+  if (s.revealed < 27 && s.stateTables) {
+    delete s.stateTables;
+    changed = true;
+  }
+  if (s.revealed >= 27 && !s.stateTables) {
+    const secondDivs = ensureStateSecondDivisions(s.participants);
+    const tables: Record<string, Row[]> = {};
+    for (const uf of ALL_27_UFS) {
+      const teamsA2 = secondDivs[uf] ?? [];
+      if (teamsA2.length >= 2) tables[`${uf}_A2`] = generateWeightedTable(s, teamsA2);
+    }
+    tables["SP_A3"] = generateWeightedTable(s, ensurePaulistaA3(s.participants));
+    s.stateTables = tables;
+    changed = true;
+  }
   const activeUfs = activeSerieAUfs(s.participants.sa);
   const has = (st: string) => s.fixtures.some((f) => f.comp === "EST" && f.stage === st);
   const done = (st: string) => { const g = s.fixtures.filter((f) => f.comp === "EST" && f.stage === st); return g.length > 0 && g.every((f) => f.played); };
