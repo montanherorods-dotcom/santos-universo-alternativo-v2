@@ -76,6 +76,8 @@ export function ensureStateSecondDivisions(p: Participants): Record<string, stri
     };
     for (const t of custom[uf] ?? []) add(t);
     for (const t of STATE_SECOND_DIVISIONS_2008[uf] ?? []) add(t);
+    for (const t of STATE_LEAGUES_2000[uf] ?? []) add(t);
+    for (const t of STATE_PROMO_POOLS[uf] ?? []) add(t);
     out[uf] = list;
   }
   return out;
