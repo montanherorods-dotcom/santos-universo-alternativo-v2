@@ -1,0 +1,269 @@
+export interface ForeignLeagueSpec {
+  code: string;
+  name: string;
+  iso: string;
+  region: "CONMEBOL" | "AFC" | "UEFA";
+  detailed: boolean;
+  divA: string[];
+  divB: string[];
+}
+
+/** Ordem inicial do Coeficiente UEFA (1-8 Bloco 1 | 9-16 Bloco 2 | 17-24 Bloco 3). */
+export const INITIAL_UEFA_RANKING: string[] = [
+  "ESP", "ITA", "ENG", "FRA", "GER", "POR", "NED", "GRE",
+  "RUS", "ROU", "SCO", "BEL", "UKR", "CZE", "TUR", "SUI",
+  "BUL", "ISR", "NOR", "AUT", "SRB", "POL", "DEN", "HUN",
+];
+
+/** Campeões / Vices / Copas reais de 2007 para estrear as Copas Europeias de 2008. */
+export const UEFA_2007_SEED: Record<string, { league1: string; league2: string; cup: string }> = {
+  ESP: { league1: "Real Madrid", league2: "Barcelona", cup: "Sevilla" },
+  ITA: { league1: "Internazionale", league2: "Roma", cup: "Lazio" },
+  ENG: { league1: "Manchester United", league2: "Chelsea", cup: "Arsenal" },
+  FRA: { league1: "Lyon", league2: "Olympique de Marseille", cup: "Sochaux" },
+  GER: { league1: "Stuttgart", league2: "Schalke 04", cup: "Nürnberg" },
+  POR: { league1: "Porto", league2: "Sporting", cup: "Belenenses" },
+  NED: { league1: "PSV", league2: "Ajax", cup: "AZ Alkmaar" },
+  GRE: { league1: "Olympiacos", league2: "AEK Atenas", cup: "Larissa" },
+  RUS: { league1: "Zenit", league2: "Spartak Moscou", cup: "Lokomotiv Moscou" },
+  ROU: { league1: "Dinamo Bucareste", league2: "Steaua Bucareste", cup: "Rapid Bucareste" },
+  SCO: { league1: "Celtic", league2: "Rangers", cup: "Dunfermline" },
+  BEL: { league1: "Anderlecht", league2: "Genk", cup: "Club Brugge" },
+  UKR: { league1: "Dínamo de Kiev", league2: "Shakhtar Donetsk", cup: "Metalist Kharkiv" },
+  CZE: { league1: "Sparta Praga", league2: "Slavia Praga", cup: "Jablonec" },
+  TUR: { league1: "Fenerbahçe", league2: "Beşiktaş", cup: "Galatasaray" },
+  SUI: { league1: "Zürich", league2: "Basel", cup: "Young Boys" },
+  BUL: { league1: "Levski Sofia", league2: "CSKA Sofia", cup: "Litex Lovech" },
+  ISR: { league1: "Beitar Jerusalém", league2: "Maccabi Netanya", cup: "Hapoel Tel Aviv" },
+  NOR: { league1: "Brann", league2: "Stabæk", cup: "Lillestrøm" },
+  AUT: { league1: "Red Bull Salzburg", league2: "Ried", cup: "Austria Viena" },
+  SRB: { league1: "Estrela Vermelha", league2: "Partizan", cup: "Vojvodina" },
+  POL: { league1: "Zagłębie Lubin", league2: "GKS Bełchatów", cup: "Dyskobolia" },
+  DEN: { league1: "Copenhague", league2: "Midtjylland", cup: "Odense" },
+  HUN: { league1: "Debrecen", league2: "MTK Budapeste", cup: "Honvéd" },
+};
+
+export const FOREIGN_LEAGUES_2007: ForeignLeagueSpec[] = [
+  {
+    code: "ARG", name: "Argentina", iso: "AR", region: "CONMEBOL", detailed: true,
+    divA: ["Boca Juniors", "River Plate", "San Lorenzo", "Estudiantes", "Vélez Sarsfield", "Independiente", "Racing", "Lanús", "Arsenal de Sarandí", "Newell's Old Boys", "Rosario Central", "Banfield", "Argentinos Juniors", "Colón", "Gimnasia y Esgrima", "Tigre"],
+    divB: ["Huracán", "Olimpo", "San Martín-SJ", "Godoy Cruz", "Belgrano", "Quilmes", "Nueva Chicago", "Chacarita Juniors", "Unión Santa Fe", "Talleres", "Instituto", "Atlético Rafaela", "Ferro Carril Oeste", "Almagro", "Defensa y Justicia", "Tiro Federal"],
+  },
+  {
+    code: "URU", name: "Uruguai", iso: "UY", region: "CONMEBOL", detailed: false,
+    divA: ["Nacional-URU", "Peñarol", "Defensor", "Danubio", "Montevideo Wanderers", "River Plate-URU", "Liverpool-URU", "Bella Vista", "Rampla Juniors", "Cerro", "Central Español", "Miramar Misiones", "Tacuarembó", "Progreso", "Rocha", "Fénix"],
+    divB: ["Juventud-URU", "Cerro Largo", "Villa Española", "Racing-URU", "Atenas", "Sud América", "Rentistas", "Deportivo Maldonado", "Plaza Colonia", "Cerrito", "El Tanque Sisley", "Boston River", "Durazno", "La Luz", "Uruguay Montevideo", "Basáñez"],
+  },
+  {
+    code: "CHI", name: "Chile", iso: "CL", region: "CONMEBOL", detailed: false,
+    divA: ["Colo-Colo", "Universidad de Chile", "Universidad Católica", "Audax Italiano", "Cobreloa", "Huachipato", "Unión Española", "Everton-CHI", "Palestino", "Cobresal", "O'Higgins", "Deportes Concepción", "Deportes La Serena", "Santiago Wanderers", "Coquimbo Unido", "Ñublense"],
+    divB: ["Provincial Osorno", "Rangers-CHI", "Santiago Morning", "Deportes Melipilla", "Deportes Antofagasta", "Puerto Montt", "Lota Schwager", "Curicó Unido", "San Luis Quillota", "Unión La Calera", "Unión San Felipe", "Deportes Copiapó", "Fernández Vial", "Deportes Temuco", "San Marcos de Arica", "Deportes Iquique"],
+  },
+  {
+    code: "COL", name: "Colômbia", iso: "CO", region: "CONMEBOL", detailed: false,
+    divA: ["Atlético Nacional", "América de Cali", "Millonarios", "Deportivo Cali", "Santa Fe", "Once Caldas", "Junior", "Independiente Medellín", "Deportes Tolima", "Cúcuta Deportivo", "Deportivo Pasto", "Atlético Huila", "Boyacá Chicó", "Deportes Quindío", "Atlético Bucaramanga", "La Equidad"],
+    divB: ["Envigado", "Real Cartagena", "Deportivo Pereira", "Cortuluá", "Unión Magdalena", "Bogotá FC", "Patriotas", "Academia", "Valledupar", "Rionegro", "Centauros", "Barranquilla FC", "Bajo Cauca", "Depor FC", "Expreso Rojo", "Girardot FC"],
+  },
+  {
+    code: "PAR", name: "Paraguai", iso: "PY", region: "CONMEBOL", detailed: false,
+    divA: ["Libertad", "Cerro Porteño", "Olimpia", "Nacional-PAR", "Guaraní-PAR", "Sportivo Luqueño", "Sol de América", "Tacuary", "2 de Mayo PAR", "3 de Febrero", "12 de Octubre", "Sportivo Trinidense", "Silvio Pettirossi", "Rubio Ñu", "General Caballero", "Fernando de la Mora"],
+    divB: ["Sport Colombia", "Sportivo Iteño", "Presidente Hayes", "Cerro Porteño PF", "Deportivo Caaguazú", "General Díaz", "Independiente CG", "San Lorenzo-PAR", "River Plate-PAR", "Colegiales-PAR", "Resistencia", "Martín Ledesma", "Choré Central", "Universal-PAR", "Oriental-PAR", "Tembetary"],
+  },
+  {
+    code: "PER", name: "Peru", iso: "PE", region: "CONMEBOL", detailed: false,
+    divA: ["Universitario", "Alianza Lima", "Sporting Cristal", "Cienciano", "Universidad San Martín", "Coronel Bolognesi", "Sport Boys", "Melgar", "Alianza Atlético", "Sport Áncash", "Total Clean", "Deportivo Municipal-PER", "Juan Aurich", "José Gálvez", "César Vallejo", "Atlético Minero"],
+    divB: ["Unión Huaral", "UTC Cajamarca", "Sport Águila", "Inti Gas", "Hijos de Acosvinchos", "América Cochahuayco", "Universidad Técnica", "Alfonso Ugarte", "Cobresol", "Deportivo Aviación", "Sport Huancayo", "León de Huánuco", "Carlos A. Mannucci", "CNI Iquitos", "Aurora-PER", "Defensor Villa del Mar"],
+  },
+  {
+    code: "VEN", name: "Venezuela", iso: "VE", region: "CONMEBOL", detailed: false,
+    divA: ["Caracas", "Deportivo Táchira", "Unión Maracaibo", "Mineros", "Aragua", "Deportivo Italia", "Zamora", "Carabobo", "Trujillanos", "Portuguesa-VEN", "Estudiantes de Mérida", "Monagas", "Deportivo Anzoátegui", "Guaros", "Llaneros-VEN", "Estrella Roja-VEN"],
+    divB: ["Zulia", "El Vigía", "Minervén", "UA Trujillo", "Deportivo Lara", "Caroní", "Real Esppor", "Yaracuyanos", "Atlético Venezuela", "Tucanes", "Universidad Central", "Deportivo Petare", "Arroceros", "Hermandad Gallega", "Pdvsa Gas", "Nacional Táchira"],
+  },
+  {
+    code: "BOL", name: "Bolívia", iso: "BO", region: "CONMEBOL", detailed: false,
+    divA: ["Bolívar", "The Strongest", "Oriente Petrolero", "Blooming", "Jorge Wilstermann", "San José-BOL", "Real Potosí", "Universitario de Sucre", "La Paz FC", "Aurora-BOL", "Real Mamoré", "Guabirá", "Destroyers", "Nacional Potosí", "Unión Central", "Iberoamericana"],
+    divB: ["Ciclón", "Petrolero", "Sport Boys-BOL", "Chaco Petrolero", "Independiente Petrolero", "Mariscal Braun", "Litoral-BOL", "1º de Mayo-BOL", "Fancesa", "Oruro Royal", "Primero de Mayo", "Municipal Real Mamoré", "Universidad Cruceña", "Vaca Díez", "Stormers", "Enrique Happ"],
+  },
+  {
+    code: "ECU", name: "Equador", iso: "EC", region: "CONMEBOL", detailed: false,
+    divA: ["LDU", "El Nacional", "Emelec", "Barcelona-EQU", "Deportivo Cuenca", "Deportivo Quito", "Olmedo", "Macará", "Imbabura", "Deportivo Azogues", "ESPOLI", "Universidad Católica-ECU", "Técnico Universitario", "Aucas", "LDU Portoviejo", "Manta"],
+    divB: ["Independiente del Valle", "Liga de Loja", "Grecia-ECU", "Brasilia-ECU", "Municipal Cañar", "Audaz Octubrino", "9 de Octubre", "América de Quito", "Delfín", "Deportivo Quevedo", "River Ecuador", "Rocafuerte", "Valle del Chota", "Utuana", "Ferroviarios-ECU", "Panamá-ECU"],
+  },
+  {
+    code: "JPN", name: "Japão", iso: "JP", region: "AFC", detailed: true,
+    divA: ["Kashima Antlers", "Urawa Red Diamonds", "Gamba Osaka", "Shimizu S-Pulse", "Kawasaki Frontale", "Albirex Niigata", "Yokohama F. Marinos", "Kashiwa Reysol", "Júbilo Iwata", "Vissel Kobe", "Nagoya Grampus", "FC Tokyo", "Oita Trinita", "JEF United Chiba", "Omiya Ardija", "Sanfrecce Hiroshima"],
+    divB: ["Consadole Sapporo", "Tokyo Verdy", "Kyoto Sanga", "Vegalta Sendai", "Cerezo Osaka", "Montedio Yamagata", "Avispa Fukuoka", "Sagan Tosu", "Mito HollyHock", "Ehime FC", "Shonan Bellmare", "Yokohama FC", "Ventforet Kofu", "Thespa Kusatsu", "Tokushima Vortis", "Roasso Kumamoto"],
+  },
+  {
+    code: "KOR", name: "Coreia do Sul", iso: "KR", region: "AFC", detailed: false,
+    divA: ["Pohang Steelers", "Seongnam Ilhwa", "Suwon Samsung Bluewings", "Ulsan Hyundai", "Gyeongnam FC", "Daejeon Citizen", "FC Seoul", "Jeonbuk Hyundai Motors", "Incheon United", "Jeonnam Dragons", "Jeju United", "Daegu FC", "Busan IPark", "Gwangju Sangmu", "Gangwon FC", "Chungnam Asan"],
+    divB: ["Ulsan Hyundai Mipo", "Goyang Kookmin Bank", "Suwon City", "Incheon Korail", "Changwon City", "Busan Transportation", "Daejeon Korail", "Ansan Hallelujah", "Gangneung City", "Gimpo Hallelujah", "Icheon Hummel", "Yesan FC", "Hongcheon Idu", "Seosan Omega", "Cheonan City", "Mokpo City"],
+  },
+];
+export const UEFA_LEAGUES_2007: ForeignLeagueSpec[] = [
+  // ---------- BLOCO 1 (1º ao 8º) ----------
+  {
+    code: "ESP", name: "Espanha", iso: "ES", region: "UEFA", detailed: true,
+    divA: ["Real Madrid", "Barcelona", "Sevilla", "Valencia", "Villarreal", "Zaragoza", "Atlético de Madrid", "Recreativo Huelva", "Getafe", "Racing Santander", "Espanyol", "Mallorca", "Deportivo La Coruña", "Osasuna", "Levante", "Athletic Bilbao"],
+    divB: ["Real Valladolid", "Almería", "Real Murcia", "Celta de Vigo", "Real Sociedad", "Gimnàstic", "Cádiz", "Albacete", "Tenerife", "Numancia", "Xerez", "Ciudad de Murcia", "Sporting Gijón", "Castellón", "Poli Ejido", "Alavés"],
+  },
+  {
+    code: "ITA", name: "Itália", iso: "IT", region: "UEFA", detailed: true,
+    divA: ["Internazionale", "Roma", "Lazio", "Milan", "Palermo", "Fiorentina", "Empoli", "Atalanta", "Sampdoria", "Udinese", "Livorno", "Parma", "Catania", "Reggina", "Siena", "Torino"],
+    divB: ["Juventus", "Napoli", "Genoa", "Chievo", "Ascoli", "Messina", "Piacenza", "Rimini", "Brescia", "Bologna", "Mantova", "Lecce", "Albinoleffe", "Vicenza", "Frosinone", "Treviso"],
+  },
+  {
+    code: "ENG", name: "Inglaterra", iso: "GB", region: "UEFA", detailed: true,
+    divA: ["Manchester United", "Chelsea", "Liverpool", "Arsenal", "Tottenham", "Everton", "Bolton", "Reading", "Portsmouth", "Blackburn", "Aston Villa", "Middlesbrough", "Newcastle", "Manchester City", "West Ham", "Fulham"],
+    divB: ["Sunderland", "Birmingham", "Derby County", "Sheffield United", "Charlton", "Watford", "West Bromwich", "Wolverhampton", "Southampton", "Preston", "Stoke City", "Sheffield Wednesday", "Cardiff City", "Plymouth", "Crystal Palace", "Ipswich Town"],
+  },
+  {
+    code: "FRA", name: "França", iso: "FR", region: "UEFA", detailed: true,
+    divA: ["Lyon", "Olympique de Marseille", "Toulouse", "Rennes", "Lens", "Bordeaux", "Sochaux", "Auxerre", "Monaco", "Lille", "Saint-Étienne", "Le Mans", "Nancy", "Lorient", "Paris Saint-Germain", "Valenciennes"],
+    divB: ["Metz", "Caen", "Strasbourg", "Nice", "Nantes", "Sedan", "Troyes", "Amiens", "Grenoble", "Le Havre", "Châteauroux", "Dijon", "Bastia", "Gueugnon", "Reims", "Guingamp"],
+  },
+  {
+    code: "GER", name: "Alemanha", iso: "DE", region: "UEFA", detailed: true,
+    divA: ["Stuttgart", "Schalke 04", "Werder Bremen", "Bayern de Munique", "Bayer Leverkusen", "Nürnberg", "Hamburgo", "Bochum", "Borussia Dortmund", "Hertha Berlim", "Hannover 96", "Arminia Bielefeld", "Energie Cottbus", "Eintracht Frankfurt", "Wolfsburg", "Mainz 05"],
+    divB: ["Karlsruher", "Hansa Rostock", "Duisburg", "Alemannia Aachen", "Borussia Mönchengladbach", "Freiburg", "Greuther Fürth", "Kaiserslautern", "Augsburg", "1860 Munique", "Colônia", "Erzgebirge Aue", "Paderborn", "Koblenz", "Carl Zeiss Jena", "Kickers Offenbach"],
+  },
+  {
+    code: "POR", name: "Portugal", iso: "PT", region: "UEFA", detailed: true,
+    divA: ["Porto", "Sporting", "Benfica", "Braga", "Belenenses", "Paços de Ferreira", "União de Leiria", "Nacional-POR", "Estrela Amadora", "Boavista", "Marítimo", "Naval", "Académica", "Vitória de Setúbal", "Beira-Mar", "Desportivo das Aves"],
+    divB: ["Leixões", "Vitória de Guimarães", "Rio Ave", "Santa Clara", "Gondomar", "Feirense", "Varzim", "Penafiel", "Olhanense", "Estoril", "Trofense", "Gil Vicente", "Vizela", "Portimonense", "Fátima", "Freamunde"],
+  },
+  {
+    code: "NED", name: "Holanda", iso: "NL", region: "UEFA", detailed: true,
+    divA: ["PSV", "Ajax", "AZ Alkmaar", "Twente", "Heerenveen", "Roda JC", "Feyenoord", "Groningen", "Utrecht", "NEC Nijmegen", "NAC Breda", "Vitesse", "Sparta Rotterdam", "Heracles Almelo", "Willem II", "Excelsior"],
+    divB: ["De Graafschap", "VVV-Venlo", "RKC Waalwijk", "ADO Den Haag", "FC Den Bosch", "FC Volendam", "Go Ahead Eagles", "FC Zwolle", "MVV Maastricht", "FC Emmen", "Helmond Sport", "Cambuur", "FC Dordrecht", "Stormvogels Telstar", "Veendam", "Fortuna Sittard"],
+  },
+  {
+    code: "GRE", name: "Grécia", iso: "GR", region: "UEFA", detailed: false,
+    divA: ["Olympiacos", "AEK Atenas", "Panathinaikos", "Aris", "Panionios", "PAOK", "OFI Creta", "Atromitos", "Ergotelis", "Larissa", "Xanthi", "Apollon Kalamarias", "Iraklis", "Kerkyra", "Egaleo", "Ionikos"],
+    divB: ["Asteras Tripolis", "Levadiakos", "Veria", "Kastoria", "PAS Giannina", "Ethnikos Piraeus", "Kalamata", "Agrotikos Asteras", "Ilisiakos", "Panserraikos", "Ethnikos Asteras", "Proodeftiki", "Haidari", "Messiniakos", "Niki Volos", "Panthrakikos"],
+  },
+  // ---------- BLOCO 2 (9º ao 16º) ----------
+  {
+    code: "RUS", name: "Rússia", iso: "RU", region: "UEFA", detailed: false,
+    divA: ["Zenit", "Spartak Moscou", "CSKA Moscou", "FC Moscou", "Saturn", "Dínamo Moscou", "Lokomotiv Moscou", "Amkar Perm", "Khimki", "Rubin Kazan", "Tom Tomsk", "Spartak Nalchik", "Krylia Sovetov", "Luch-Energiya", "Kuban Krasnodar", "Rostov"],
+    divB: ["Shinnik Yaroslavl", "Terek Grozny", "KAMAZ", "Ural", "Sibir Novosibirsk", "Anzhi", "Torpedo Moscou", "Zvezda Irkutsk", "Alania Vladikavkaz", "Salyut-Energiya", "Dynamo Bryansk", "Nosta Novotroitsk", "SKA-Energiya", "Baltika Kaliningrad", "Sodovik", "Mashuk-KMV"],
+  },
+  {
+    code: "ROU", name: "Romênia", iso: "RO", region: "UEFA", detailed: false,
+    divA: ["Dinamo Bucareste", "Steaua Bucareste", "CFR Cluj", "Rapid Bucareste", "Oțelul Galați", "Gloria Bistrița", "Politehnica Timișoara", "Politehnica Iași", "Unirea Urziceni", "Universitatea Craiova", "Ceahlăul", "UTA Arad", "Farul Constanța", "Vaslui", "Pandurii", "Mioveni"],
+    divB: ["Universitatea Cluj", "Gloria Buzău", "Dacia Mioveni", "Petrolul Ploiești", "Forex Brașov", "FC Brașov", "Sportul Studențesc", "Dunărea Giurgiu", "Delta Tulcea", "Botoșani", "Prefa Modelu", "Săcele", "CSM Râmnicu Vâlcea", "Gaz Metan Mediaș", "Bihor Oradea", "Minerul Lupeni"],
+  },
+  {
+    code: "SCO", name: "Escócia", iso: "GB", region: "UEFA", detailed: false,
+    divA: ["Celtic", "Rangers", "Aberdeen", "Hearts", "Kilmarnock", "Hibernian", "Falkirk", "Inverness", "Dundee United", "Motherwell", "St Mirren", "Dunfermline", "Gretna", "St Johnstone", "Dundee", "Partick Thistle"],
+    divB: ["Hamilton Academical", "Clyde", "Livingston", "Queen of the South", "Airdrie United", "Ross County", "Greenock Morton", "Stirling Albion", "Raith Rovers", "Cowdenbeath", "Brechin City", "Peterhead", "Alloa Athletic", "Ayr United", "Forfar Athletic", "Stranraer"],
+  },
+  {
+    code: "BEL", name: "Bélgica", iso: "BE", region: "UEFA", detailed: false,
+    divA: ["Anderlecht", "Genk", "Standard Liège", "Gent", "Charleroi", "Club Brugge", "Germinal Beerschot", "Westerlo", "Mons", "Mouscron", "Roeselare", "Cercle Brugge", "FC Bruxelas", "Zulte Waregem", "Lokeren", "Lierse"],
+    divB: ["Dender", "Mechelen", "Beveren", "Antwerp", "Kortrijk", "OH Leuven", "Tienen", "Tubize", "Oostende", "Eupen", "Tournai", "Union Saint-Gilloise", "Waasland", "Virton", "Hamme", "Deinze"],
+  },
+  {
+    code: "UKR", name: "Ucrânia", iso: "UA", region: "UEFA", detailed: false,
+    divA: ["Dínamo de Kiev", "Shakhtar Donetsk", "Metalist Kharkiv", "Dnipro", "Tavriya Simferopol", "Chornomorets Odessa", "Metalurh Zaporizhya", "Karpaty Lviv", "Metalurh Donetsk", "Kryvbas", "Zorya Luhansk", "Kharkiv", "Vorskla Poltava", "Illichivets", "Stal Alchevsk", "Arsenal Kiev"],
+    divB: ["Naftovyk-Ukrnafta", "Zakarpattia", "Obolon Kiev", "Krymskyi Teplichnik", "Oleksandriya", "Dynamo-2 Kiev", "Helios Kharkiv", "CSKA Kiev", "Desna Chernihiv", "Dnipro Cherkasy", "Volyn Lutsk", "IgroService", "Lviv", "Mykolaiv", "Enerhetyk Burshtyn", "Podillya"],
+  },
+  {
+    code: "CZE", name: "República Tcheca", iso: "CZ", region: "UEFA", detailed: false,
+    divA: ["Sparta Praga", "Slavia Praga", "Mladá Boleslav", "Slovan Liberec", "Brno", "Baník Ostrava", "Teplice", "Jablonec", "Dynamo České Budějovice", "Kladno", "SIAD Most", "Sigma Olomouc", "Zlín", "Viktoria Plzeň", "Příbram", "Slovácko"],
+    divB: ["Viktoria Žižkov", "Bohemians 1905", "Hradec Králové", "Čáslav", "Vysočina Jihlava", "Ústí nad Labem", "Sokolov", "Vítkovice", "Třinec", "Opava", "Dukla Praga", "Fulnek", "Hlučín", "Olomouc B", "Sparta Krč", "Blšany"],
+  },
+  {
+    code: "TUR", name: "Turquia", iso: "TR", region: "UEFA", detailed: false,
+    divA: ["Fenerbahçe", "Beşiktaş", "Galatasaray", "Trabzonspor", "Kayserispor", "Gençlerbirliği", "Sivasspor", "Ankaraspor", "Konyaspor", "Bursaspor", "Gaziantepspor", "Manisaspor", "Ankaragücü", "Denizlispor", "Çaykur Rizespor", "Antalyaspor"],
+    divB: ["Gençlerbirliği OFTAŞ", "İstanbul BB", "Kasımpaşa", "Malatyaspor", "Diyarbakırspor", "Altay", "Elazığspor", "Orduspor", "İstanbulspor", "Samsunspor", "Kocaelispor", "Gaziantep BB", "Eskişehirspor", "Karşıyaka", "Mardinspor", "Türk Telekom"],
+  },
+  {
+    code: "SUI", name: "Suíça", iso: "CH", region: "UEFA", detailed: false,
+    divA: ["Zürich", "Basel", "Sion", "Young Boys", "St. Gallen", "Grasshopper", "Thun", "Luzern", "Aarau", "Schaffhausen", "Neuchâtel Xamax", "Bellinzona", "Kriens", "Chiasso", "Concordia Basel", "Winterthur"],
+    divB: ["Servette", "Wohlen", "La Chaux-de-Fonds", "Wil", "Vaduz", "Lausanne-Sport", "Lugano", "Baulmes", "Delémont", "Locarno", "Yverdon-Sport", "YF Juventus", "Biel-Bienne", "Gossau", "Cham", "Stade Nyonnais"],
+  },
+];
+export const UEFA_BLOCK3_2007: ForeignLeagueSpec[] = [
+  {
+    code: "BUL", name: "Bulgária", iso: "BG", region: "UEFA", detailed: false,
+    divA: ["Levski Sofia", "CSKA Sofia", "Lokomotiv Sofia", "Litex Lovech", "Slavia Sofia", "Cherno More", "Lokomotiv Plovdiv", "Belasitsa", "Botev Plovdiv", "Vihren", "Beroe", "Marek", "Rilski Sportist", "Spartak Varna", "Rodopa", "Chernomorets Burgas"],
+    divB: ["Pirin Blagoevgrad", "Vidima-Rakovski", "Naftex Burgas", "Dunav Ruse", "Haskovo", "Sliven", "Kaliakra", "Nesebar", "Minior Pernik", "Spartak Pleven", "Etar Veliko Tarnovo", "Maritsa Plovdiv", "Velbazhd", "Dobrudzha", "Lokomotiv Mezdra", "Montana"],
+  },
+  {
+    code: "ISR", name: "Israel", iso: "IL", region: "UEFA", detailed: false,
+    divA: ["Beitar Jerusalém", "Maccabi Netanya", "Maccabi Tel Aviv", "Hapoel Tel Aviv", "Maccabi Haifa", "Maccabi Petah Tikva", "Ashdod", "Hapoel Kfar Saba", "Bnei Yehuda", "Maccabi Herzliya", "Hakoah Amidar", "Hapoel Petah Tikva", "Ironi Kiryat Shmona", "Bnei Sakhnin", "Hapoel Haifa", "Hapoel Beer Sheva"],
+    divB: ["Hapoel Acre", "Hapoel Ramat Gan", "Hapoel Ra'anana", "Hapoel Nazareth Illit", "Maccabi Ahi Nazareth", "Hapoel Jerusalem", "Hapoel Bnei Lod", "Ramat HaSharon", "Maccabi Kafr Kanna", "Hapoel Ashkelon", "Maccabi Beer Sheva", "Hapoel Marmorek", "Sektzia Nes Tziona", "Maccabi Ironi Tirat", "Hapoel Rishon LeZion", "Beitar Shimshon"],
+  },
+  {
+    code: "NOR", name: "Noruega", iso: "NO", region: "UEFA", detailed: false,
+    divA: ["Brann", "Stabæk", "Viking", "Lillestrøm", "Rosenborg", "Tromsø", "Vålerenga", "Fredrikstad", "Lyn", "Strømsgodset", "Aalesund", "Odd Grenland", "Start", "Sandefjord", "Molde", "HamKam"],
+    divB: ["Bodø/Glimt", "Moss", "Bryne", "Sogndal", "Haugesund", "Notodden", "Hønefoss", "Kongsvinger", "Løv-Ham", "Tromsdalen", "Skeid", "Sparta Sarpsborg", "Mandalskameratene", "Raufoss", "Sandnes Ulf", "Nybergsund"],
+  },
+  {
+    code: "AUT", name: "Áustria", iso: "AT", region: "UEFA", detailed: false,
+    divA: ["Red Bull Salzburg", "Ried", "Mattersburg", "Rapid Viena", "Pasching", "Austria Viena", "Sturm Graz", "Altach", "Wacker Tirol", "Grazer AK", "LASK Linz", "Schwanenstadt", "Kapfenberg", "Gratkorn", "Austria Lustenau", "FC Lustenau"],
+    divB: ["Kärnten", "Parndorf", "Leoben", "Hartberg", "Admira Wacker", "Austria Amateure", "Salzburg Amateure", "Bad Aussee", "Schwadorf", "St. Pölten", "Wiener Sportklub", "First Vienna", "Blau-Weiß Linz", "Vöcklabruck", "Wattens", "Feldkirch"],
+  },
+  {
+    code: "SRB", name: "Sérvia", iso: "RS", region: "UEFA", detailed: false,
+    divA: ["Estrela Vermelha", "Partizan", "Vojvodina", "Bežanija", "Hajduk Kula", "Mladost Apatin", "OFK Belgrado", "Smederevo", "Banat Zrenjanin", "Borac Čačak", "Voždovac", "Zemun", "Mladost Lučani", "Čukarički", "Napredak", "BSK Borča"],
+    divB: ["Rad Belgrado", "Radnički Pirot", "Sevojno", "Vlasina", "ČSK Čelarevo", "Inđija", "Novi Pazar", "Srem", "Javor Ivanjica", "Mladenovac", "Radnički Niš", "Mačva Šabac", "Spartak Subotica", "Dinamo Vranje", "Obilić", "BASK"],
+  },
+  {
+    code: "POL", name: "Polônia", iso: "PL", region: "UEFA", detailed: false,
+    divA: ["Zagłębie Lubin", "GKS Bełchatów", "Legia Varsóvia", "Cracovia", "Dyskobolia", "Lech Poznań", "Korona Kielce", "Wisła Cracóvia", "ŁKS Łódź", "Odra Wodzisław", "Widzew Łódź", "Górnik Zabrze", "Arka Gdynia", "Górnik Łęczna", "Pogoń Szczecin", "Wisła Płock"],
+    divB: ["Ruch Chorzów", "Jagiellonia Białystok", "Polonia Bytom", "Zagłębie Sosnowiec", "Lechia Gdańsk", "Polonia Varsóvia", "Śląsk Wrocław", "Piast Gliwice", "Hydrobudowa", "Odra Opole", "KSZO Ostrowiec", "Stal Stalowa Wola", "Podbeskidzie", "Kmita Zabierzów", "Łomża", "Miedź Legnica"],
+  },
+  {
+    code: "DEN", name: "Dinamarca", iso: "DK", region: "UEFA", detailed: false,
+    divA: ["Copenhague", "Midtjylland", "Aalborg", "Odense", "Nordsjælland", "Brøndby", "Esbjerg", "Randers", "Viborg", "Horsens", "Vejle", "Silkeborg", "Lyngby", "AGF Aarhus", "SønderjyskE", "Køge"],
+    divB: ["Fredericia", "Frem", "AB", "Hvidovre", "Næstved", "Ølstykke", "Fremad Amager", "Kolding", "Lolland-Falster", "Herfølge", "Brabrand", "Thisted", "Skive", "Hobro", "Roskilde", "Vendsyssel"],
+  },
+  {
+    code: "HUN", name: "Hungria", iso: "HU", region: "UEFA", detailed: false,
+    divA: ["Debrecen", "MTK Budapeste", "Zalaegerszeg", "Újpest", "Vasas", "Fehérvár", "Kaposvár", "Honvéd", "Diósgyőr", "Sopron", "Paks", "Tatabánya", "Győr", "Rákospalota", "Pécs", "Dunakanyar-Vác"],
+    divB: ["Nyíregyháza", "Siófok", "Ferencváros", "Szolnok", "Kecskemét", "Bőcs", "Jászberény", "Makó", "Orosháza", "Kazincbarcika", "Tuzsér", "Vecsés", "Haladás", "Felcsút", "Lombard Pápa", "Barcs"],
+  },
+];
+
+export const ALL_FOREIGN_LEAGUES: ForeignLeagueSpec[] = [
+  ...FOREIGN_LEAGUES_2007,
+  ...UEFA_LEAGUES_2007,
+  ...UEFA_BLOCK3_2007,
+];
+
+export const FOREIGN_LEAGUE_MAP: Record<string, ForeignLeagueSpec> = Object.fromEntries(
+  ALL_FOREIGN_LEAGUES.map((l) => [l.code, l]),
+);
+
+const CLUB_COUNTRY_LOOKUP: Record<string, string> = {};
+for (const l of ALL_FOREIGN_LEAGUES) {
+  for (const t of [...l.divA, ...l.divB]) CLUB_COUNTRY_LOOKUP[t] = l.code;
+}
+export function foreignCountryOf(team: string): string | null {
+  return CLUB_COUNTRY_LOOKUP[team] ?? null;
+}
+
+/** Forças base calibradas por país e divisão (2007/2008). */
+const COUNTRY_TIER_RATING: Record<string, [number, number]> = {
+  ESP:, ITA:, ENG:, GER:, FRA:,
+  POR:, NED:, ARG:, RUS:, GRE:,
+  TUR:, UKR:, SCO:, BEL:, CZE:,
+  ROU:, SUI:, COL:, CHI:, URU:,
+  PAR:, ECU:, PER:, JPN:, KOR:,
+  BUL:, NOR:, AUT:, SRB:, POL:,
+  DEN:, ISR:, HUN:, BOL:, VEN:,
+};
+
+export function defaultForeignRating(team: string): number {
+  const code = foreignCountryOf(team);
+  if (!code) return 65;
+  const spec = FOREIGN_LEAGUE_MAP[code]!;
+  const [topA, topB] = COUNTRY_TIER_RATING[code] ??;
+  const idxA = spec.divA.indexOf(team);
+  if (idxA >= 0) return Math.max(45, Math.round(topA - idxA * 0.75));
+  const idxB = spec.divB.indexOf(team);
+  if (idxB >= 0) return Math.max(40, Math.round(topB - idxB * 0.6));
+  return topA;
+}
