@@ -3,6 +3,8 @@ import { SANTOS, STATE_NAMES, STATE_RELEGATION_SPOTS } from "@/sim/data";
 import { COMP_NAMES, STAGE_NAMES, archivedSeasonAsState, groupTables, isLegacySerieC, leagueTable, technicalRankOrder, tieWinner, tiesOf, type Comp, type Fixture, type Row } from "@/sim/engine";
 import { ALL_OTHER_UFS, activeSerieAUfs, cariocaTables, ensurePaulistaA3, ensureStateSecondDivisions, stateChampion, stateDivisionLabel, stateTable } from "@/sim/estaduais";
 import { serieDChampion, serieDTables } from "@/sim/serieD";
+import { ALL_FOREIGN_LEAGUES, FOREIGN_LEAGUE_MAP } from "@/sim/foreignData";
+import { ensureForeignWorld, euroGroupTables, foreignLeagueTable } from "@/sim/foreignLeagues";
 import { useSim } from "@/sim/store";
 
 interface Category {
@@ -18,6 +20,7 @@ const CATEGORIES: Category[] = [
   { id: "BR", label: "Campeonato Brasileiro", comps: ["SA", "SB", "SC", "SD"] },
   { id: "REC", label: "Recopa", comps: ["REC"] },
   { id: "MUN", label: "Mundial", comps: ["MUN"] },
+  { id: "WORLD", label: "Mundo", comps: ["EURO" as Comp, "WORLD_L" as Comp], subLabels: { ["EURO" as Comp]: "Copas Europeias (3 Torneios)", ["WORLD_L" as Comp]: "Ligas Estrangeiras (35 Países)" } },
 ];
 const KO_STAGES: Record<string, string[]> = {
   LIB: ["QF", "SF", "F"], MER: ["PRE", "QF", "SF", "F"], CDB: ["PRE", "F1", "F2", "F3", "QF", "SF", "F", "SEL"],
@@ -85,9 +88,12 @@ export function StandingsTab() {
   const { s } = useSim();
   const [c, setC] = useState<Comp>("PAU");
   const [uf, setUf] = useState<string>("RJ");
+  const [foreignCode, setForeignCode] = useState<string>("ARG");
+  const [euroComp, setEuroComp] = useState<"UCL" | "UEFA" | "ITOTO">("UCL");
   const [selectedSeason, setSelectedSeason] = useState<number>(s.season);
   const archived = selectedSeason !== s.season ? s.history.find((h) => h.season === selectedSeason) : undefined;
   const view = archived ? archivedSeasonAsState(archived) : s;
+  const fw = ensureForeignWorld(view);
   const isShown = (f: Fixture) => f.date <= view.revealed || Boolean(f.played);
   const groups = c === "LIB" || c === "MER" || c === "SC"
     ? (archived ? archived.standings[c === "LIB" ? "lib" : c === "MER" ? "mer" : "sc"] : groupTables(view, c))
@@ -258,6 +264,74 @@ export function StandingsTab() {
           <TieList ties={tiesOf(view.fixtures, c, st)} isShown={isShown} />
         </section>
       ))}
+      {(c as string) === "EURO" && (
+        <div className="space-y-4">
+          <div className="panel flex flex-wrap gap-2 p-2">
+            {(["UCL", "UEFA", "ITOTO"] as const).map((ec) => (
+              <button key={ec} onClick={() => setEuroComp(ec)} aria-pressed={euroComp === ec} className={`btn py-1.5 text-xs ${euroComp === ec ? "btn-gold" : ""}`}>
+                {ec === "UCL" ? "Copa dos Campeões" : ec === "UEFA" ? "Copa da UEFA" : "Taça Intertoto"}
+              </button>
+            ))}
+          </div>
+          {euroComp !== "ITOTO" && (
+            <section className="panel p-3"><h3 className="mb-2 uppercase">{euroComp === "UCL" ? "Fase Preliminar I (Dia 4)" : "Fase Preliminar II (Dia 4)"}</h3><TieList ties={tiesOf(view.fixtures, euroComp as Comp, "PRE")} isShown={isShown} /></section>
+          )}
+          <div className="grid gap-3 md:grid-cols-2">
+            {Object.entries(euroGroupTables(view, euroComp)).map(([g, rows]) => (
+              <section key={g} className="panel p-3"><h3 className="mb-2 uppercase">Grupo {g}</h3>
+                <Table rows={rows} marks={(i) => euroComp === "UCL" ? (i < 2 ? "text-gold-deep font-bold" : i === 2 ? "text-primary font-semibold" : "") : euroComp === "UEFA" ? (i === 0 ? "text-gold-deep font-bold" : i === 1 ? "text-primary font-semibold" : "") : (i === 0 ? "text-gold-deep font-bold" : "")} />
+              </section>
+            ))}
+          </div>
+          {(["QF", "SF", "F"] as const).map((st) => (
+            <section key={st} className="panel p-3"><h3 className="mb-2 uppercase">{STAGE_NAMES[st]}</h3><TieList ties={tiesOf(view.fixtures, euroComp as Comp, st)} isShown={isShown} /></section>
+          ))}
+          <details className="panel p-3 text-xs">
+            <summary className="cursor-pointer font-semibold uppercase text-gold-deep">Ranking Coeficiente UEFA (Blocos 1, 2 e 3)</summary>
+            <ol className="mt-2 grid gap-1 sm:grid-cols-3">
+              {fw.uefaRanking.map((code, idx) => (
+                <li key={code} className="rounded bg-muted/50 px-2 py-1">{idx + 1}º {FOREIGN_LEAGUE_MAP[code]?.name ?? code} · <strong>Bloco {idx < 8 ? 1 : idx < 16 ? 2 : 3}</strong></li>
+              ))}
+            </ol>
+          </details>
+        </div>
+      )}
+      {(c as string) === "WORLD_L" && (() => {
+        const spec = FOREIGN_LEAGUE_MAP[foreignCode] ?? ALL_FOREIGN_LEAGUES[0]!;
+        const st = fw.leagues[spec.code]!;
+        const rowsA = foreignLeagueTable(view, spec.code);
+        const rowsB = st.tableB ?? st.divB.map((team) => ({ team, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, pts: 0 }));
+        return (
+          <div className="space-y-4">
+            <div className="panel flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+              <label className="flex items-center gap-2 font-semibold uppercase text-gold-deep">
+                <span>País</span>
+                <select className="field w-auto" value={spec.code} onChange={(e) => setForeignCode(e.target.value)}>
+                  {ALL_FOREIGN_LEAGUES.map((l) => (
+                    <option key={l.code} value={l.code}>{l.name} {l.detailed ? "(Dia a dia *)" : "(Resumo anual)"}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="flex flex-wrap gap-3 text-xs font-semibold">
+                {st.cupChamp && <span>🏆 Copa: {st.cupChamp}</span>}
+                {st.recopaChamp && <span>🏅 Recopa: {st.recopaChamp}</span>}
+              </div>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <section className="panel p-3"><h3 className="mb-2 uppercase">{spec.name} · 1ª Divisão (2 caem)</h3><Table rows={rowsA} marks={(i) => i === 0 ? "text-gold-deep font-bold" : i >= 14 ? "text-destructive" : ""} /></section>
+              <section className="panel p-3"><h3 className="mb-2 uppercase">{spec.name} · 2ª Divisão (2 sobem)</h3><Table rows={rowsB} marks={(i) => i < 2 ? "text-gold-deep font-bold" : ""} /></section>
+            </div>
+            {spec.detailed && (
+              <>
+                {(["F1", "R16", "QF", "SF", "F"] as const).map((stCup) => (
+                  <section key={stCup} className="panel p-3"><h3 className="mb-2 uppercase">Copa Nacional · {STAGE_NAMES[stCup]}</h3><TieList ties={tiesOf(view.fixtures, `FC_${spec.code}` as Comp, stCup)} isShown={isShown} /></section>
+                ))}
+                <section className="panel p-3"><h3 className="mb-2 uppercase">Recopa Nacional (Dia 53)</h3><TieList ties={tiesOf(view.fixtures, `FR_${spec.code}` as Comp, "F")} isShown={isShown} /></section>
+              </>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }
