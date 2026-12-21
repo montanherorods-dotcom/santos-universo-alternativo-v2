@@ -12,8 +12,9 @@ export const FOREIGN_CUP_DATES: [string, number, number][] = [
   ["F1", 30, 34], ["R16", 38, 40], ["QF", 42, 44], ["SF", 46, 48], ["F", 50, 52],
 ];
 export const EURO_GROUP_DATES = Array.of(6, 8, 10, 12, 14, 16);
+const p2 = (a: number, b: number): [number, number] => [a, b];
 export const EURO_KO_DATES: Record<string, [number, number]> = {
-  QF:, SF:,
+  QF: p2(18, 20), SF: p2(22, 24),
 };
 
 export interface ForeignCountryState {
