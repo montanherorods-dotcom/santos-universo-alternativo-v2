@@ -245,22 +245,23 @@ export function foreignCountryOf(team: string): string | null {
   return CLUB_COUNTRY_LOOKUP[team] ?? null;
 }
 
+const t2 = (a: number, b: number): [number, number] => [a, b];
 /** Forças base calibradas por país e divisão (2007/2008). */
 const COUNTRY_TIER_RATING: Record<string, [number, number]> = {
-  ESP:, ITA:, ENG:, GER:, FRA:,
-  POR:, NED:, ARG:, RUS:, GRE:,
-  TUR:, UKR:, SCO:, BEL:, CZE:,
-  ROU:, SUI:, COL:, CHI:, URU:,
-  PAR:, ECU:, PER:, JPN:, KOR:,
-  BUL:, NOR:, AUT:, SRB:, POL:,
-  DEN:, ISR:, HUN:, BOL:, VEN:,
+  ESP: t2(88, 69), ITA: t2(88, 70), ENG: t2(89, 71), GER: t2(85, 68), FRA: t2(83, 66),
+  POR: t2(81, 61), NED: t2(80, 60), ARG: t2(84, 65), RUS: t2(78, 58), GRE: t2(76, 56),
+  TUR: t2(77, 57), UKR: t2(77, 56), SCO: t2(75, 54), BEL: t2(74, 55), CZE: t2(73, 54),
+  ROU: t2(73, 54), SUI: t2(72, 54), COL: t2(75, 56), CHI: t2(75, 55), URU: t2(74, 54),
+  PAR: t2(73, 53), ECU: t2(74, 53), PER: t2(69, 51), JPN: t2(72, 55), KOR: t2(71, 53),
+  BUL: t2(69, 50), NOR: t2(70, 52), AUT: t2(70, 52), SRB: t2(71, 51), POL: t2(69, 51),
+  DEN: t2(70, 52), ISR: t2(68, 50), HUN: t2(66, 48), BOL: t2(66, 48), VEN: t2(65, 47),
 };
 
 export function defaultForeignRating(team: string): number {
   const code = foreignCountryOf(team);
   if (!code) return 65;
   const spec = FOREIGN_LEAGUE_MAP[code]!;
-  const [topA, topB] = COUNTRY_TIER_RATING[code] ??;
+  const [topA, topB] = COUNTRY_TIER_RATING[code] ?? t2(68, 50);
   const idxA = spec.divA.indexOf(team);
   if (idxA >= 0) return Math.max(45, Math.round(topA - idxA * 0.75));
   const idxB = spec.divB.indexOf(team);
