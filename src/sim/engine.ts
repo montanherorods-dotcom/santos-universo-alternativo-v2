@@ -6,6 +6,7 @@ import {
 import historicalRecovery from "./historical-recovery.json";
 import { advanceStateFixtures, computeAutoSerieCReps, ensureStateLeagues, estDate, generateStateFixtures, stateChampion, stateRelegated, suggestStatePromotions } from "./estaduais";
 import { advanceSerieDFixtures, buildRegionalGroups, generateSerieDFixtures } from "./serieD";
+import { advanceForeignLeagues, advanceForeignYear, generateForeignSeason, uclChampion } from "./foreignLeagues";
 
 export type Comp = "PAU" | "EST" | "LIB" | "MER" | "CDB" | "SA" | "SB" | "SC" | "SD" | "MUN" | "REC";
 export const COMP_NAMES: Record<Comp, string> = {
@@ -520,7 +521,10 @@ export function generateSeason(s: State) {
   addGroups(s, "SC", scGroups, Array.from({ length: 14 }, (_, i) => 28 + i));
   s.fixtures.forEach((f) => { if (f.comp === "SA" || f.comp === "SB") delete f.group; });
   generateStateFixtures(s);
-  if (s.season >= 2008) generateSerieDFixtures(s);
+  if (s.season >= 2008) {
+    generateSerieDFixtures(s);
+    generateForeignSeason(s);
+  }
   s.started = true;
   advance(s);
 }
@@ -653,12 +657,16 @@ export function suggestedOpponentScore(s: State, f: Fixture): number {
 
 /** Copa do Brasil 1ª e 2ª fases: visitante que vence a ida por 2+ gols elimina a volta. */
 export function applySkips(s: State) {
-  for (const st of ["F1", "F2"]) for (const t of tiesOf(s.fixtures, "CDB", st)) {
-    const l1 = t.find((x) => x.leg === 1), l2 = t.find((x) => x.leg === 2);
-    if (!l1 || !l2) continue;
-    const skip = !!l1.played && l1.ag! - l1.hg! >= 2;
-    if (skip && !l2.skipped) { l2.skipped = true; l2.played = false; delete l2.hg; delete l2.ag; delete l2.ph; delete l2.pa; }
-    if (!skip && l2.skipped) l2.skipped = false;
+  const cupComps = [...new Set(["CDB", ...s.fixtures.map((f) => f.comp as string).filter((c) => c.startsWith("FC_"))])];
+  for (const comp of cupComps) {
+    const stages = comp === "CDB" ? ["F1", "F2"] : ["F1"];
+    for (const st of stages) for (const t of tiesOf(s.fixtures, comp as Comp, st)) {
+      const l1 = t.find((x) => x.leg === 1), l2 = t.find((x) => x.leg === 2);
+      if (!l1 || !l2) continue;
+      const skip = !!l1.played && l1.ag! - l1.hg! >= 2;
+      if (skip && !l2.skipped) { l2.skipped = true; l2.played = false; delete l2.hg; delete l2.ag; delete l2.ph; delete l2.pa; }
+      if (!skip && l2.skipped) l2.skipped = false;
+    }
   }
 }
 
@@ -713,7 +721,7 @@ function olympicPairs(ranked: string[]): [string, string][] {
 export function advance(s: State) {
   let changed = true;
   while (changed) {
-    changed = advanceStateFixtures(s) || advanceSerieDFixtures(s);
+    changed = advanceStateFixtures(s) || advanceSerieDFixtures(s) || advanceForeignLeagues(s);
     const has = (c: Comp, st: string) => s.fixtures.some((f) => f.comp === c && f.stage === st);
     const stageDone = (c: Comp, st: string) => { const t = tiesOf(s.fixtures, c, st); return t.length > 0 && t.every((x) => tieWinner(x) !== null); };
     const winners = (c: Comp, st: string) => tiesOf(s.fixtures, c, st).map((t) => tieWinner(t)!);
@@ -787,8 +795,9 @@ export function advance(s: State) {
         koStage(c, ch[i + 1]!, pairs, c === "SA" || c === "SB" || (c === "SC" && legacySC)); changed = true;
       }
     }
-        const lc = champion(s, "LIB");
-    if (lc && !has("MUN", "F")) { addSingle(s, "MUN", lc, s.participants.europe, 54); changed = true; }
+    const lc = champion(s, "LIB");
+    const euroChamp = (s.season >= 2008 ? uclChampion(s) : null) ?? s.participants.europe;
+    if (lc && !has("MUN", "F")) { addSingle(s, "MUN", lc, euroChamp, 54); changed = true; }
     const ac = champion(s, "SA"), cc = champion(s, "CDB");
     if (ac && cc && !has("REC", "F")) {
       let opp = cc;
@@ -2567,6 +2576,7 @@ export function newSeason(s: State, input: NewSeasonInput): State {
   delete ns.pendingAbsences;
   if (nextPendingLoans.length === 0) delete ns.pendingLoans;
   if (exPlayers.length === 0) delete ns.exPlayers;
+  if (ns.season >= 2009) advanceForeignYear(ns);
   generateSeason(ns);
   return ns;
 }
