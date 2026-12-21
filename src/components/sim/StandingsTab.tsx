@@ -117,7 +117,12 @@ export function StandingsTab() {
   const hasStateGames = view.fixtures.some((f) => f.comp === "EST");
   const estChamp = c === "EST" ? stateChampion(view, uf) : null;
   const secondDivs = ensureStateSecondDivisions(view.participants);
-  const a2RowsFor = (code: string): Row[] => view.stateTables?.[`${code}_A2`] ?? (secondDivs[code] ?? []).map((team) => ({ team, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, pts: 0 }));
+const a2RowsFor = (code: string): Row[] => {
+  const base = view.stateTables?.[`${code}_A2`] ?? [];
+  const seen = new Set(base.map((r) => r.team));
+  const missing = (secondDivs[code] ?? []).filter((t) => !seen.has(t)).map((team) => ({ team, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, pts: 0 }));
+  return [...base, ...missing].slice(0, 16);
+};
   const spA3Rows: Row[] = view.stateTables?.["SP_A3"] ?? ensurePaulistaA3(view.participants).map((team) => ({ team, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, pts: 0 }));
 
   return (
