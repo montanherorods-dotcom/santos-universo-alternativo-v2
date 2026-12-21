@@ -449,34 +449,3 @@ export function advanceForeignLeagues(s: State): boolean {
 
   return changed;
 }
-
-/** Atualiza o Coeficiente UEFA (janela de 5 anos) e promove 2 / rebaixa 2 nos 35 países na virada de ano. */
-export function advanceForeignYear(s: State) {
-  const fw = ensureForeignWorld(s);
-  const seasonPts: Record<string, number> = Object.fromEntries(INITIAL_UEFA_RANKING.map((c) => [c, 0]));
-  const weight: Record<string, number> = { UCL: 2.0, UEFA: 1.4, ITOTO: 1.0 };
-  for (const f of s.fixtures) {
-    const comp = f.comp as string;
-    if (!weight[comp] || !f.played) continue;
-    const ch = foreignCountryOf(f.home), ca = foreignCountryOf(f.away);
-    if (ch && seasonPts[ch] != null) seasonPts[ch]! += ((f.hg ?? 0) > (f.ag ?? 0) ? 2 : f.hg === f.ag ? 1 : 0) * weight[comp]!;
-    if (ca && seasonPts[ca] != null) seasonPts[ca]! += ((f.ag ?? 0) > (f.hg ?? 0) ? 2 : f.hg === f.ag ? 1 : 0) * weight[comp]!;
-  }
-  fw.uefaHistory = [...fw.uefaHistory.slice(-4), seasonPts];
-  const totals: Record<string, number> = Object.fromEntries(INITIAL_UEFA_RANKING.map((c) => [c, 0]));
-  for (const yr of fw.uefaHistory) for (const [c, pts] of Object.entries(yr)) totals[c] = (totals[c] ?? 0) + pts;
-  fw.uefaRanking = [...INITIAL_UEFA_RANKING].sort((a, b) => (totals[b] ?? 0) - (totals[a] ?? 0) || INITIAL_UEFA_RANKING.indexOf(a) - INITIAL_UEFA_RANKING.indexOf(b));
-
-  for (const spec of ALL_FOREIGN_LEAGUES) {
-    const st = fw.leagues[spec.code]!;
-    const tblA = foreignLeagueTable(s, spec.code).map((r) => r.team);
-    const tblB = (st.tableB ?? []).map((r) => r.team);
-    if (tblA.length === 16 && tblB.length === 16) {
-      const rel = tblA.slice(-2);
-      const up = tblB.slice(0, 2);
-      st.divA = [...tblA.slice(0, 14), ...up];
-      st.divB = [...rel, ...tblB.slice(2)];
-      delete st.leagueChamp; delete st.leagueVice; delete st.cupChamp; delete st.recopaChamp; delete st.tableB;
-    }
-  }
-}
