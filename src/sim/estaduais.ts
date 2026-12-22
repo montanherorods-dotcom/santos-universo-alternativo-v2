@@ -137,15 +137,6 @@ export function generateStateFixtures(s: State) {
     if (teams.length < 2) continue;
 
     if (!activeUfs.has(uf)) {
-      const tbl = generateWeightedTable(s, teams);
-      stateTables[uf] = tbl;
-      const first = tbl[0]!.team;
-      const second = tbl[1]!.team;
-      s.fixtures.push({
-        id: `EST|${uf}_F|${first}|${second}|27`,
-        date: 27, comp: "EST", stage: `${uf}_F`, group: uf,
-        home: first, away: second, tie: `EST|${uf}_F`, leg: 0,
-      });
       continue;
     }
 
@@ -311,9 +302,14 @@ export function advanceStateFixtures(s: State): boolean {
       if (s.revealed < 25 && has(stF)) {
         s.fixtures = s.fixtures.filter((f) => !(f.comp === "EST" && f.stage === stF && !f.played));
         changed = true;
-      } else if (s.revealed >= 25 && !has(stF) && s.stateTables?.[uf]) {
+      } else if (s.revealed >= 25 && s.stateTables?.[uf]) {
         const t = s.stateTables[uf]!.map((r) => r.team);
-        if (t.length >= 2) {
+        const existing = s.fixtures.find((f) => f.comp === "EST" && f.stage === stF && !f.played);
+        if (t.length >= 2 && existing && (existing.home !== t[0] || existing.away !== t[1])) {
+          s.fixtures = s.fixtures.filter((f) => f.id !== existing.id);
+          addSingleEst(stF, uf, t[0]!, t[1]!, estDate(15));
+          changed = true;
+        } else if (t.length >= 2 && !has(stF)) {
           addSingleEst(stF, uf, t[0]!, t[1]!, estDate(15));
           changed = true;
         }
