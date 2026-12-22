@@ -440,7 +440,7 @@ function addSingle(s: State, comp: Comp, a: string, b: string, d: number) {
 export const scTeams = (p: Participants) => [...p.scReleg, ...p.scReps.map((r) => r.team)];
 export function cdbTeams(p: Participants): string[] {
   const cont = new Set([...p.lib, ...p.mer, ...p.merPre]);
-  return [...p.sa, ...p.sb, ...scTeams(p)].filter((t) => !cont.has(t));
+  return [...new Set([...p.sa, ...p.sb, ...scTeams(p)])].filter((t) => !cont.has(t));
 }
 
 export function technicalRankOrder(s: State): string[] {
@@ -740,11 +740,19 @@ export function advance(s: State) {
     if (!has("MER", "G") && stageDone("MER", "PRE")) {
       addGroups(s, "MER", drawGroups([...s.participants.mer, ...winners("MER", "PRE")], 4, (t) => teamCountry(s, t)), GROUP_DATES); changed = true;
     }
-    if (!has("CDB", "F1") && stageDone("CDB", "PRE")) {
+        if (!has("CDB", "F1") && stageDone("CDB", "PRE")) {
       const pre = new Set(tiesOf(s.fixtures, "CDB", "PRE").flat().flatMap((f) => [f.home, f.away]));
-      const teams = [...cdbTeams(s.participants).filter((t) => !pre.has(t)), ...winners("CDB", "PRE")].slice(0, 64);
+      const teams = [...new Set([...cdbTeams(s.participants).filter((t) => !pre.has(t)), ...winners("CDB", "PRE")])].slice(0, 64);
+      if (teams.length < 64) {
+        const blocked = new Set([...teams, ...pre, ...s.participants.lib, ...s.participants.mer, ...s.participants.merPre]);
+        for (const t of technicalRankOrder(s)) {
+          if (teams.length >= 64) break;
+          if (!blocked.has(t)) { blocked.add(t); teams.push(t); }
+        }
+      }
       koStage("CDB", "F1", buildCdbPairs(s, teams), false); changed = true;
     }
+
     const groupsFull = (g: Record<string, { team: string }[]>, n: number) => GL.every((k) => (g[k]?.length ?? 0) >= n);
     if (!has("LIB", "QF") && done("LIB", "G") && groupsFull(groupTables(s, "LIB"), 2)) {
       const g = groupTables(s, "LIB");
@@ -780,10 +788,20 @@ export function advance(s: State) {
         changed = true;
       }
     }
+    const f2Ties = tiesOf(s.fixtures, "CDB", "F2");
+    if (f2Ties.length === 15 && f2Ties.every((t) => t.every((f) => !f.played))) {
+      s.fixtures = s.fixtures.filter((f) => !(f.comp === "CDB" && f.stage === "F2"));
+      changed = true;
+    }
     for (const c of Object.keys(CHAIN) as Comp[]) {
       const ch = c === "SC" && legacySC ? ["R16", "QF", "SF", "F"] : CHAIN[c] ?? [];
       for (let i = 0; i < ch.length - 1; i++) if (stageDone(c, ch[i]!) && !has(c, ch[i + 1]!)) {
         const w = winners(c, ch[i]!);
+        if (c === "CDB" && w.length % 2 === 1) {
+          const allStageTeams = tiesOf(s.fixtures, "CDB", ch[i]!).flat().flatMap((f) => [f.home, f.away]);
+          const bestEliminated = sortByTechnicalRanking(s, [...new Set(allStageTeams)].filter((t) => !w.includes(t)))[0];
+          if (bestEliminated) w.push(bestEliminated);
+        }
         const pairs: [string, string][] = c === "CDB"
           ? buildCdbPairs(s, w)
           : c === "LIB" || c === "MER"
