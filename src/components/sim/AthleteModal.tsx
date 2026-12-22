@@ -1,0 +1,239 @@
+import { useMemo, useState } from "react";
+import { playerAge, type Semester } from "@/sim/engine";
+import {
+  careerRowsToWorldSlots, fetchOgolHtml, parseOgolAthleteHtml, sectorFromCmLines,
+  type ParsedCareerRow,
+} from "@/sim/ogolParser";
+import { useSim } from "@/sim/store";
+import {
+  allKnownClubs, ensureWorldDb, formatCmPosition,
+  type CmLine, type CmSide, type WorldAthlete, type WorldCareerSlot,
+} from "@/sim/worldDb";
+
+const LINES: CmLine[] = ["GK", "D", "DM", "M", "AM", "A"];
+const SIDES: CmSide[] = ["D", "E", "C"];
+
+interface Props {
+  athleteId: string;
+  initialYear?: number;
+  initialSemester?: Semester;
+  onClose: () => void;
+  onOpenClub: (club: string, year?: number, semester?: Semester, subTab?: string) => void;
+}
+
+export function AthleteModal({ athleteId, initialYear, initialSemester, onClose, onOpenClub }: Props) {
+  const { s, update } = useSim();
+  const wdb = ensureWorldDb(s);
+  const existing = wdb.athletes.find((a) => a.id === athleteId);
+  const clubs = useMemo(() => allKnownClubs(s), [s]);
+
+  const refYear = initialYear ?? s.season;
+  const refSem: Semester = initialSemester ?? (s.revealed >= 27 ? 2 : 1);
+
+  const [name70s, setName70s] = useState(existing?.name70s ?? "");
+  const [name00s, setName00s] = useState(existing?.name00s ?? "");
+  const [number, setNumber] = useState(existing?.number ?? 10);
+  const [birthYear, setBirthYear] = useState(existing?.birthYear ?? refYear - 23);
+  const [country, setCountry] = useState(existing?.country ?? "Brasil");
+  const [cmLines, setCmLines] = useState<CmLine[]>(existing?.cmLines ?? ["M"]);
+  const [cmSides, setCmSides] = useState<CmSide[]>(existing?.cmSides ?? ["C"]);
+  const [career, setCareer] = useState<WorldCareerSlot[]>(existing?.career ?? []);
+
+  const [ogolUrl, setOgolUrl] = useState(existing?.ogolUrl ?? "");
+  const [loadingOgol, setLoadingOgol] = useState(false);
+  const [ogolError, setOgolError] = useState("");
+  const [unmatched, setUnmatched] = useState<ParsedCareerRow[]>([]);
+  const [aliasChoices, setAliasChoices] = useState<Record<string, string>>({});
+
+  const toggleLine = (l: CmLine) =>
+    setCmLines((prev) => (prev.includes(l) ? prev.filter((x) => x !== l) : [...prev, l]));
+  const toggleSide = (sd: CmSide) =>
+    setCmSides((prev) => (prev.includes(sd) ? prev.filter((x) => x !== sd) : [...prev, sd]));
+
+  const handleImportOgol = async () => {
+    if (!ogolUrl.trim()) return;
+    setLoadingOgol(true);
+    setOgolError("");
+    try {
+      const html = await fetchOgolHtml(ogolUrl);
+      const parsed = parseOgolAthleteHtml(s, html, refYear, true);
+      const next70 = name70s || parsed.name;
+      const next00 = name00s || (name70s ? parsed.name : "");
+      if (!name70s) setName70s(parsed.name);
+      else if (!name00s) setName00s(parsed.name);
+      setBirthYear(parsed.birthYear);
+      setCountry(parsed.country);
+      setCmLines(parsed.cmLines);
+      setCmSides(parsed.cmSides);
+      const missing = parsed.career.filter((r) => !r.matchedClub || (r.isLoan && r.rawParentClub && !r.matchedParentClub));
+      setUnmatched(missing);
+      const slots = careerRowsToWorldSlots(parsed.career, next70, next00);
+      if (slots.length > 0) setCareer(slots);
+    } catch (e) {
+      setOgolError(e instanceof Error ? e.message : "Falha ao ler link do Ogol.");
+    } finally {
+      setLoadingOgol(false);
+    }
+  };
+  const saveManualAliases = () => {
+    update((d) => {
+      const db = ensureWorldDb(d);
+      for (const [raw, target] of Object.entries(aliasChoices)) {
+        if (target) db.ogolClubMap[raw.toLowerCase()] = target;
+      }
+    });
+    const resolvedExtra: WorldCareerSlot[] = [];
+    for (const r of unmatched) {
+      const club = r.matchedClub ?? aliasChoices[r.rawClub] ?? "";
+      const parent = r.matchedParentClub ?? aliasChoices[r.rawParentClub] ?? "";
+      if (club) {
+        resolvedExtra.push({
+          year: r.year, semester: r.semester, club,
+          paralelo70s: name70s, paralelo00s: name00s,
+          origin: r.isLoan ? "emp." : "",
+          ...(r.isLoan && parent ? { parentClub: parent } : {}),
+          j: r.j, g: r.g,
+        });
+      }
+    }
+    if (resolvedExtra.length > 0) {
+      setCareer((prev) => {
+        const map = new Map(prev.map((x) => [`${x.year}|${x.semester}`, x]));
+        for (const item of resolvedExtra) map.set(`${item.year}|${item.semester}`, item);
+        return [...map.values()].sort((a, b) => b.year - a.year || b.semester - a.semester);
+      });
+    }
+    setUnmatched([]);
+  };
+
+  const addCareerRow = () => {
+    setCareer((prev) => [
+      { year: refYear, semester: refSem, club: clubs[0] ?? "Santos", paralelo70s: name70s, paralelo00s: name00s, origin: "", j: 0, g: 0 },
+      ...prev,
+    ]);
+  };
+
+  const updateSlot = (idx: number, patch: Partial<WorldCareerSlot>) => {
+    setCareer((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
+  };
+
+  const handleSaveAthlete = () => {
+    const cmPosText = formatCmPosition(cmLines, cmSides);
+    const sector = sectorFromCmLines(cmLines);
+    const dedup = new Map<string, WorldCareerSlot>();
+    for (const row of career) {
+      if (!row.club) continue;
+      const key = `${row.year}|${row.semester}`;
+      const prev = dedup.get(key);
+      if (!prev || (row.j ?? 0) >= (prev.j ?? 0)) dedup.set(key, row);
+    }
+    const cleanCareer = [...dedup.values()].sort((a, b) => b.year - a.year || b.semester - a.semester);
+
+    update((d) => {
+      const db = ensureWorldDb(d);
+      const record: WorldAthlete = {
+        id: athleteId, name70s: name70s.trim(), name00s: name00s.trim(),
+        number, birthYear, country: country.trim() || "Brasil",
+        sector, cmLines, cmSides, cmPosText,
+        ...(ogolUrl.trim() ? { ogolUrl: ogolUrl.trim() } : {}),
+        career: cleanCareer,
+      };
+      const idx = db.athletes.findIndex((a) => a.id === athleteId);
+      if (idx >= 0) db.athletes[idx] = record;
+      else db.athletes.push(record);
+    });
+    onClose();
+  };
+
+  const ageNow = playerAge(birthYear, refYear, refSem);
+  const titleName = name70s || name00s || "Novo Atleta";
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3" onClick={onClose}>
+      <div className="panel max-h-[92vh] w-full max-w-4xl overflow-y-auto p-4 space-y-4" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-border pb-2">
+          <div>
+            <h2 className="text-lg font-bold uppercase text-gold-deep">{titleName}</h2>
+            <p className="text-xs text-muted-foreground">{formatCmPosition(cmLines, cmSides) || "Sem posição"} · {country} · Nasc. {birthYear} ({ageNow} anos em {refYear}/{refSem}º sem.)</p>
+          </div>
+          <button onClick={onClose} className="btn py-1 text-xs">Fechar</button>
+        </div>
+
+        <section className="rounded border border-border bg-muted/30 p-3 space-y-2">
+          <div className="text-xs font-semibold uppercase text-gold-deep">Importar / Atualizar via Link do Ogol</div>
+          <div className="flex flex-wrap gap-2">
+            <input className="field flex-1" placeholder="Cole aqui o link da página do atleta no Ogol (https://ogol.com.br...)" value={ogolUrl} onChange={(e) => setOgolUrl(e.target.value)} />
+            <button onClick={handleImportOgol} disabled={loadingOgol} className="btn btn-gold text-xs">{loadingOgol ? "Lendo Ogol…" : "Ler Link do Ogol"}</button>
+          </div>
+          {ogolError && <p className="text-xs font-semibold text-destructive">{ogolError}</p>}
+          {unmatched.length > 0 && (
+            <div className="rounded border border-amber-500/50 bg-amber-500/10 p-2 text-xs space-y-2">
+              <div className="font-bold text-amber-300">⚠ Alerta De-Para Ogol: clubes não reconhecidos</div>
+              {unmatched.map((u, idx) => {
+                const rawName = !u.matchedClub ? u.rawClub : u.rawParentClub;
+                return (
+                  <div key={`${rawName}-${idx}`} className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">{rawName}</span><span>→</span>
+                    <select className="field w-auto" value={aliasChoices[rawName] ?? ""} onChange={(e) => setAliasChoices((p) => ({ ...p, [rawName]: e.target.value }))}>
+                      <option value="">Ignorar</option>
+                      {clubs.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                );
+              })}
+              <button onClick={saveManualAliases} className="btn btn-gold py-1 text-xs">Salvar De-Para e Aplicar</button>
+            </div>
+          )}
+        </section>
+
+        <section className="grid gap-3 sm:grid-cols-3 text-xs">
+          <label className="space-y-1"><span className="font-semibold">Nome 70s (Paralelo)</span><input className="field" value={name70s} onChange={(e) => setName70s(e.target.value)} /></label>
+          <label className="space-y-1"><span className="font-semibold">Nome 00s (Atleta)</span><input className="field" value={name00s} onChange={(e) => setName00s(e.target.value)} /></label>
+          <label className="space-y-1"><span className="font-semibold">Numeração</span><input type="number" className="field" value={number} onChange={(e) => setNumber(Number(e.target.value) || 0)} /></label>
+          <label className="space-y-1"><span className="font-semibold">Ano Nascimento (+30)</span><input type="number" className="field" value={birthYear} onChange={(e) => setBirthYear(Number(e.target.value) || 1980)} /></label>
+          <label className="space-y-1"><span className="font-semibold">País Nascimento</span><input className="field" value={country} onChange={(e) => setCountry(e.target.value)} /></label>
+          <div className="space-y-1">
+            <span className="font-semibold block">Posição CM ({formatCmPosition(cmLines, cmSides) || "—"})</span>
+            <div className="flex flex-wrap gap-1">
+              {LINES.map((l) => <button key={l} type="button" onClick={() => toggleLine(l)} className={`px-2 py-0.5 rounded border text-[11px] font-bold ${cmLines.includes(l) ? "bg-gold-deep text-black border-gold-deep" : "border-border"}`}>{l}</button>)}
+              <span className="mx-1 text-muted-foreground">//</span>
+              {SIDES.map((sd) => <button key={sd} type="button" onClick={() => toggleSide(sd)} className={`px-2 py-0.5 rounded border text-[11px] font-bold ${cmSides.includes(sd) ? "bg-primary text-primary-foreground border-primary" : "border-border"}`}>{sd}</button>)}
+            </div>
+          </div>
+        </section>
+
+        <section className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase text-gold-deep">Carreira por Semestre (Paralelos editáveis + vínculo direto)</h3>
+            <button onClick={addCareerRow} className="btn py-1 text-xs">+ Adicionar Semestre</button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="p-1">Ano</th><th className="p-1">Sem</th><th className="p-1">Clube</th><th className="p-1">Origem</th><th className="p-1">Clube Origem</th><th className="p-1">Paralelo 70s</th><th className="p-1">Paralelo 00s</th><th className="p-1">J</th><th className="p-1">G</th><th className="p-1"></th></tr></thead>
+              <tbody>
+                {career.map((row, idx) => (
+                  <tr key={idx} className="border-b border-border/50">
+                    <td className="p-1"><input type="number" className="field w-16 py-0.5" value={row.year} onChange={(e) => updateSlot(idx, { year: Number(e.target.value) })} /></td>
+                    <td className="p-1"><select className="field w-14 py-0.5" value={row.semester} onChange={(e) => updateSlot(idx, { semester: Number(e.target.value) as Semester })}><option value={1}>1º</option><option value={2}>2º</option></select></td>
+                    <td className="p-1"><div className="flex items-center gap-1"><select className="field w-36 py-0.5" value={row.club} onChange={(e) => updateSlot(idx, { club: e.target.value })}>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select>{row.club && <button type="button" onClick={() => onOpenClub(row.club, row.year, row.semester)} className="text-gold-deep underline font-bold">↗</button>}</div></td>
+                    <td className="p-1"><select className="field w-20 py-0.5" value={row.origin ?? ""} onChange={(e) => updateSlot(idx, { origin: e.target.value as "" | "emp." | "VE" })}><option value="">Normal</option><option value="emp.">emp.</option><option value="VE">VE</option></select></td>
+                    <td className="p-1">{row.origin === "emp." ? <div className="flex items-center gap-1"><select className="field w-32 py-0.5" value={row.parentClub ?? ""} onChange={(e) => updateSlot(idx, { parentClub: e.target.value })}><option value="">—</option>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select>{row.parentClub && <button type="button" onClick={() => onOpenClub(row.parentClub!, row.year, row.semester, "ELENCO")} className="text-primary underline font-bold">↗</button>}</div> : <span>—</span>}</td>
+                    <td className="p-1"><input className="field w-28 py-0.5" value={row.paralelo70s ?? name70s} onChange={(e) => updateSlot(idx, { paralelo70s: e.target.value })} /></td>
+                    <td className="p-1"><input className="field w-28 py-0.5" value={row.paralelo00s ?? name00s} onChange={(e) => updateSlot(idx, { paralelo00s: e.target.value })} /></td>
+                    <td className="p-1"><input type="number" className="field w-12 py-0.5" value={row.j ?? 0} onChange={(e) => updateSlot(idx, { j: Number(e.target.value) })} /></td>
+                    <td className="p-1"><input type="number" className="field w-12 py-0.5" value={row.g ?? 0} onChange={(e) => updateSlot(idx, { g: Number(e.target.value) })} /></td>
+                    <td className="p-1"><button type="button" onClick={() => setCareer((p) => p.filter((_, i) => i !== idx))} className="text-destructive font-bold">✕</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <div className="flex justify-end gap-2 border-t border-border pt-3">
+          <button onClick={onClose} className="btn text-xs">Cancelar</button>
+          <button onClick={handleSaveAthlete} className="btn btn-gold text-xs">Confirmar Carreira e Atualizar Elencos</button>
+        </div>
+      </div>
+    </div>
+  );
+}
