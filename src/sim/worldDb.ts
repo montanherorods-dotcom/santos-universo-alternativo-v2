@@ -1,6 +1,6 @@
 import { ALL_FOREIGN_LEAGUES, FOREIGN_LEAGUE_MAP, foreignCountryOf } from "./foreignData";
 import { STATE_LEAGUES_2000, stateOf } from "./data";
-import { ensureStateSecondDivisions } from "./estaduais";
+import { ensurePaulistaA3, ensureStateLeagues, ensureStateSecondDivisions } from "./estaduais";
 import { normalizeSumula, type Comp, type Fixture, type Player, type Sector, type Semester, type State, type Sumula } from "./engine";
 
 export type CmLine = "GK" | "D" | "DM" | "M" | "AM" | "A";
@@ -108,7 +108,9 @@ export function allKnownClubs(s: State): string[] {
     ...s.participants.scReps.map((r) => r.team), ...s.participants.pau,
     ...s.participants.lib, ...s.participants.mer, ...s.participants.merPre,
     ...Object.values(STATE_LEAGUES_2000).flat(),
+    ...Object.values(ensureStateLeagues(s.participants)).flat(),
     ...Object.values(ensureStateSecondDivisions(s.participants)).flat(),
+    ...ensurePaulistaA3(s.participants),
     ...ALL_FOREIGN_LEAGUES.flatMap((l) => [...l.divA, ...l.divB]),
     ...s.fixtures.flatMap((f) => [f.home, f.away]),
   ]);
