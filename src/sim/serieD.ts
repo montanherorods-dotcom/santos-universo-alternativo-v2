@@ -22,17 +22,25 @@ export function buildRegionalGroups(teams: string[], numGroups: number): string[
   return groups;
 }
 
+const baseKey = (t: string) => t.replace(/-[A-Z]{2}$/, "").trim().toLowerCase();
+
 export function generateSerieDFixtures(s: State) {
   const nextSA = s.participants.sa;
   const nextSB = s.participants.sb;
   const nextSC = [...s.participants.scReleg, ...s.participants.scReps.map((r) => r.team)];
-  const blocked = new Set([...nextSA, ...nextSB, ...nextSC]);
-  let teams = computeSerieDTeams(s, nextSA, nextSB, nextSC).filter((t) => !blocked.has(t));
+  const blockedKeys = new Set([...nextSA, ...nextSB, ...nextSC].map(baseKey));
+  const seenKeys = new Set<string>();
+  const teams: string[] = [];
+  const pushUnique = (t: string) => {
+    const k = baseKey(t);
+    if (!k || blockedKeys.has(k) || seenKeys.has(k) || teams.length >= 128) return;
+    seenKeys.add(k);
+    teams.push(t);
+  };
+  for (const t of computeSerieDTeams(s, nextSA, nextSB, nextSC)) pushUnique(t);
   if (teams.length < 128) {
-    const fallbackPool = Object.values(s.participants.stateLeagues ?? {}).flat().filter((t) => !blocked.has(t) && !teams.includes(t));
-    teams = [...teams, ...fallbackPool];
+    for (const t of Object.values(s.participants.stateLeagues ?? {}).flat()) pushUnique(t);
   }
-  teams = teams.slice(0, 128);
   (s.participants as typeof s.participants & { sd?: string[] }).sd = teams;
   if (teams.length < 16) return;
 
@@ -78,9 +86,20 @@ export function advanceSerieDFixtures(s: State): boolean {
     return g.length > 0 && g.every((f) => f.played);
   };
 
-  if (s.season >= 2008 && !has("G") && s.revealed >= 27) {
+  const scKeys = new Set([...s.participants.scReleg, ...s.participants.scReps.map((r) => r.team)].map(baseKey));
+  const sdG1 = s.fixtures.filter((f) => (f.comp as string) === "SD" && f.stage === "G");
+  const hasScLeak = sdG1.some((f) => scKeys.has(baseKey(f.home)) || scKeys.has(baseKey(f.away)));
+  if (s.season >= 2008 && s.revealed >= 27 && (!has("G") || (hasScLeak && s.revealed <= 29))) {
+    s.fixtures = s.fixtures.filter((f) => (f.comp as string) !== "SD");
     delete (s.participants as typeof s.participants & { sd?: string[] }).sd;
     generateSerieDFixtures(s);
+    if (s.revealed >= 28) {
+      for (const f of s.fixtures) {
+        if ((f.comp as string) === "SD" && f.date <= s.revealed && !f.played) {
+          f.hg = Math.floor(Math.random() * 3); f.ag = Math.floor(Math.random() * 2); f.played = true;
+        }
+      }
+    }
     if (has("G")) changed = true;
   }
   const addTieSD = (stage: string, a: string, b: string, d1: number, d2: number, seed?: string) => {
