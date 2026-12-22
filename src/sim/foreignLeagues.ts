@@ -192,6 +192,9 @@ export function advanceForeignLeagues(s: State): boolean {
   if (s.season < 2008) return false;
   let changed = false;
   const fw = ensureForeignWorld(s);
+  for (const spec of ALL_FOREIGN_LEAGUES) {
+    for (const club of [...spec.divA, ...spec.divB]) s.ratings[club] = defaultForeignRating(club);
+  }
   if (!s.fixtures.some((f) => (f.comp as string) === "FL_ARG")) { generateForeignSeason(s); changed = true; }
   const isForeignComp = (c: string) => c.startsWith("FL_") || c.startsWith("FC_") || c.startsWith("FR_") || c === "UCL" || c === "UEFA" || c === "ITOTO";
   const poisson = (l: number) => { const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= Math.random(); } while (p > L); return k - 1; };
