@@ -525,9 +525,9 @@ export function generateSeason(s: State) {
   s.fixtures.forEach((f) => { if (f.comp === "SA" || f.comp === "SB") delete f.group; });
   ensureHistoricalGoals(s).usedKeys = {};
   generateStateFixtures(s);
-  if (s.season >= 2008) {
-    generateForeignSeason(s);
-  }
+  if (s.season >= 2000) {
+  generateForeignSeason(s);
+}
   s.started = true;
   advance(s);
 }
