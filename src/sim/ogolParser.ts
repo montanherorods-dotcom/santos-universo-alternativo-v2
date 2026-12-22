@@ -134,7 +134,7 @@ export function parseOgolClubHtml(s: State, html: string, targetYear: number, is
   let node = walker.nextNode() as Element | null;
   while (node) {
     const tag = node.tagName;
-    if (node.children.length <= 2) {
+    if (!node.querySelector("a[href*='jogador.php'], a[href*='/jogador/']")) {
       const sec = detectSector(node.textContent ?? "");
       if (sec === "COACH") skipCoachSection = true;
       else if (sec) { currentSectorLabel = sec; skipCoachSection = false; }
