@@ -1,7 +1,7 @@
 import type React from "react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { NAME_MIGRATIONS } from "./data";
-import { initialState, normalizeState, type State } from "./engine";
+import { advance, initialState, normalizeState, simulateRound, type State } from "./engine";
 
 const KEY = "santos-sim-2000-v1";
 interface Ctx { s: State; update: (fn: (d: State) => State | void) => void; replace: (s: State) => void }
@@ -19,8 +19,16 @@ function cleanLegacyNames(data: unknown): unknown {
 export function SimProvider({ children }: { children: ReactNode }) {
   const [s, setS] = useState<State | null>(null);
   useEffect(() => {
-    try { const raw = localStorage.getItem(KEY); setS(raw ? normalizeState(cleanLegacyNames(JSON.parse(raw)) as State) : initialState()); }
-    catch { setS(initialState()); }
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) { setS(initialState()); return; }
+      const st = normalizeState(cleanLegacyNames(JSON.parse(raw)) as State);
+      if (st.started) {
+        advance(st);
+        if (st.revealed < 54) simulateRound(st, st.revealed + 1);
+      }
+      setS(st);
+    } catch { setS(initialState()); }
   }, []);
   useEffect(() => { if (s) localStorage.setItem(KEY, JSON.stringify(s)); }, [s]);
   if (!s) return <div className="p-10 text-center text-muted-foreground">Carregando…</div>;
