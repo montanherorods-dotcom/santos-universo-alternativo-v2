@@ -52,7 +52,9 @@ export function parseHistoricalGoalsCsv(s: State, csvText: string): number {
   let seqDateByClubYear: Record<string, number> = {};
 
   for (const line of lines) {
-    const parts = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map((p) => p.replace(/^"|"$/g, "").trim());
+    const sep = line.includes(";") && !line.includes(",") ? ";" : ",";
+    const re = new RegExp(`${sep}(?=(?:(?:[^"]*"){2})*[^"]*$)`);
+    const parts = line.split(re).map((p) => p.replace(/^"|"$/g, "").trim());
     // Formato 1: 1,1º Semestre,N,Botafogo,0,x,Waltencir (ano inferido em blocos de 54 datas: 1970..1980)
     if (/^\d{1,2}$/.test(parts[0] ?? "") && /Semestre/i.test(parts[1] ?? "")) {
       const date = Number(parts[0]);
