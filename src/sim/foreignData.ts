@@ -2,7 +2,7 @@ export interface ForeignLeagueSpec {
   code: string;
   name: string;
   iso: string;
-  region: "CONMEBOL" | "AFC" | "UEFA";
+  region: "CONMEBOL" | "CONCACAF" | "AFC" | "UEFA";
   detailed: boolean;
   divA: string[];
   divB: string[];
@@ -45,9 +45,15 @@ export const UEFA_2007_SEED: Record<string, { league1: string; league2: string; 
 
 export const FOREIGN_LEAGUES_2007: ForeignLeagueSpec[] = [
   {
+  {
     code: "ARG", name: "Argentina", iso: "AR", region: "CONMEBOL", detailed: true,
     divA: ["Boca Juniors", "River Plate", "San Lorenzo", "Estudiantes", "Vélez Sarsfield", "Independiente", "Racing", "Lanús", "Arsenal de Sarandí", "Newell's Old Boys", "Rosario Central", "Banfield", "Argentinos Juniors", "Colón", "Gimnasia y Esgrima", "Tigre"],
     divB: ["Huracán", "Olimpo", "San Martín-SJ", "Godoy Cruz", "Belgrano", "Quilmes", "Nueva Chicago", "Chacarita Juniors", "Unión Santa Fe", "Talleres", "Instituto", "Atlético Rafaela", "Ferro Carril Oeste", "Almagro", "Defensa y Justicia", "Tiro Federal"],
+  },
+  {
+    code: "MEX", name: "México", iso: "MX", region: "CONCACAF", detailed: true,
+    divA: ["Toluca", "Cruz Azul", "Pachuca", "Atlas", "América-MEX", "Chivas Guadalajara", "Santos Laguna", "Morelia", "Necaxa", "Pumas UNAM", "Monterrey", "Tigres UANL", "Puebla", "Tecos UAG", "Atlante", "León"],
+    divB: ["Celaya", "Toros Neza", "Irapuato", "San Luis", "Veracruz", "Correcaminos", "Zacatepec", "La Piedad", "Dorados", "Querétaro", "Tijuana", "Cobras", "Tampico Madero", "Durango", "Aguascalientes", "Mérida"],
   },
   {
     code: "URU", name: "Uruguai", iso: "UY", region: "CONMEBOL", detailed: false,
@@ -255,6 +261,8 @@ const COUNTRY_TIER_RATING: Record<string, [number, number]> = {
   PAR: t2(74, 53), ECU: t2(75, 53), PER: t2(70, 50), JPN: t2(73, 55), KOR: t2(72, 53),
   BUL: t2(70, 50), NOR: t2(71, 51), AUT: t2(71, 51), SRB: t2(72, 51), POL: t2(70, 50),
   DEN: t2(71, 51), ISR: t2(69, 49), HUN: t2(67, 48), BOL: t2(67, 48), VEN: t2(66, 47),
+  MEX: t2(79, 58),
+};
 };
 
 /** Ajustes individuais para clubes de camisa/elenco acima da posição na lista de 2007. */
