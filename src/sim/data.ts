@@ -269,5 +269,5 @@ export function stateOf(team: string): string {
   const m = team.match(/-([A-Z]{2})(?:\s|$)/);
   if (m && STATE_MAP[m[1]!]) return m[1]!;
   const clean = team.replace(/-[A-Z]{2}$/, "");
-  return STATE_BY_CLUB[team] ?? STATE_BY_CLUB[clean] ?? EXTRA_STATE_LOOKUP[team] ?? EXTRA_STATE_LOOKUP[clean] ?? "";
+  return EXTRA_STATE_LOOKUP[team] ?? EXTRA_STATE_LOOKUP[clean] ?? "";
 }
