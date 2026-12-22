@@ -262,7 +262,6 @@ const COUNTRY_TIER_RATING: Record<string, [number, number]> = {
   DEN: t2(71, 51), ISR: t2(69, 49), HUN: t2(67, 48), BOL: t2(67, 48), VEN: t2(66, 47),
   MEX: t2(79, 58),
 };
-};
 
 /** Ajustes individuais para clubes de camisa/elenco acima da posição na lista de 2007. */
 export const FOREIGN_CLUB_OVERRIDES: Record<string, number> = {
