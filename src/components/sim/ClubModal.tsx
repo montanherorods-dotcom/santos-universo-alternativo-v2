@@ -4,7 +4,7 @@ import { fetchOgolHtml, parseOgolClubHtml, sectorFromCmLines } from "@/sim/ogolP
 import { useSim } from "@/sim/store";
 import {
   clubAllFixtures, clubLocationInfo, clubSemesterRoster, clubVersusStats,
-  ensureWorldDb, sumulaForFixture, type WorldAthlete,
+  ensureWorldDb, extractOgolId, sumulaForFixture, type WorldAthlete,
 } from "@/sim/worldDb";
 
 interface Props {
@@ -81,10 +81,13 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
       update((d) => {
         const db = ensureWorldDb(d);
         for (const p of parsed.players) {
-          let ath = db.athletes.find((a) => a.name70s.toLowerCase() === p.name.toLowerCase() || a.name00s.toLowerCase() === p.name.toLowerCase());
+          const oid = extractOgolId(p.ogolUrl);
+          let ath = (oid ? db.athletes.find((a) => a.ogolId === oid || db.ogolAthleteMap[oid] === a.id) : undefined)
+            ?? db.athletes.find((a) => a.name70s.toLowerCase() === p.name.toLowerCase() || a.name00s.toLowerCase() === p.name.toLowerCase());
           if (!ath) {
             ath = {
               id: crypto.randomUUID(),
+              ...(oid ? { ogolId: oid } : {}),
               name70s: p.name,
               name00s: "",
               number: p.number,
@@ -98,8 +101,18 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
               career: [],
             };
             db.athletes.push(ath);
+          } else {
+            if (oid && !ath.ogolId) ath.ogolId = oid;
+            ath.sector = sectorFromCmLines(p.cmLines);
+            ath.cmLines = p.cmLines;
+            ath.cmSides = p.cmSides;
+            ath.cmPosText = p.cmPosText;
+            if (p.birthYear && p.birthYear !== year - 24) ath.birthYear = p.birthYear;
           }
+          if (oid) db.ogolAthleteMap[oid] = ath.id;
           const idx = ath.career.findIndex((c) => c.year === year && c.semester === semester);
+          // Se você já vinculou o atleta manualmente a outro clube neste semestre (ex.: Mendonça -> Flamengo em 2009), não sobrescreve
+          if (idx >= 0 && ath.career[idx]!.club !== club) continue;
           const slot = { year, semester, club, paralelo70s: ath.name70s, paralelo00s: ath.name00s, origin: p.isLoaned ? ("emp." as const) : ("" as const), j: 0, g: 0 };
           if (idx >= 0) ath.career[idx] = { ...ath.career[idx]!, ...slot };
           else ath.career.push(slot);
