@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { Download, History, Upload } from "lucide-react";
+import { Download, Globe, History, Upload } from "lucide-react";
 import { SimProvider, useSim } from "@/sim/store";
 import { importHistoricalBackup, normalizeState } from "@/sim/engine";
 import { CalendarTab } from "@/components/sim/CalendarTab";
@@ -10,6 +10,7 @@ import { TransfersTab } from "@/components/sim/TransfersTab";
 import { StatsTab } from "@/components/sim/StatsTab";
 import { SeasonTab } from "@/components/sim/SeasonTab";
 import { SetupPanel } from "@/components/sim/SetupPanel";
+import { WorldNavProvider, useWorldNav } from "@/components/sim/WorldNavContext";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -22,13 +23,20 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: () => <SimProvider><App /></SimProvider>,
+  component: () => (
+    <SimProvider>
+      <WorldNavProvider>
+        <App />
+      </WorldNavProvider>
+    </SimProvider>
+  ),
 });
 
 const TABS = ["Calendário & Jogos", "Classificação & Chaves", "Elenco Santos", "Transferências", "Estatísticas", "Virada de Temporada"];
 
 function App() {
   const { s, replace } = useSim();
+  const { openDirectory } = useWorldNav();
   const [tab, setTab] = useState(0);
   const file = useRef<HTMLInputElement>(null);
   const histFile = useRef<HTMLInputElement>(null);
@@ -59,6 +67,7 @@ function App() {
             <h1 className="text-2xl uppercase sm:text-3xl">Simulador Santos FC <span className="text-gold">{s.season}</span></h1>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button className="btn btn-gold" onClick={openDirectory}><Globe className="h-4 w-4" />Clubes & Atletas (Ogol)</button>
             <button className="btn btn-gold" onClick={exportJson}><Download className="h-4 w-4" />Exportar Backup (JSON)</button>
             <button className="btn" onClick={() => file.current?.click()}><Upload className="h-4 w-4" />Importar Backup</button>
             <button className="btn" onClick={() => histFile.current?.click()}><History className="h-4 w-4" />Importar Temporada Histórica (JSON)</button>
