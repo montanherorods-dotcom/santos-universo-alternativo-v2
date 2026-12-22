@@ -45,7 +45,6 @@ export const UEFA_2007_SEED: Record<string, { league1: string; league2: string; 
 
 export const FOREIGN_LEAGUES_2007: ForeignLeagueSpec[] = [
   {
-  {
     code: "ARG", name: "Argentina", iso: "AR", region: "CONMEBOL", detailed: true,
     divA: ["Boca Juniors", "River Plate", "San Lorenzo", "Estudiantes", "Vélez Sarsfield", "Independiente", "Racing", "Lanús", "Arsenal de Sarandí", "Newell's Old Boys", "Rosario Central", "Banfield", "Argentinos Juniors", "Colón", "Gimnasia y Esgrima", "Tigre"],
     divB: ["Huracán", "Olimpo", "San Martín-SJ", "Godoy Cruz", "Belgrano", "Quilmes", "Nueva Chicago", "Chacarita Juniors", "Unión Santa Fe", "Talleres", "Instituto", "Atlético Rafaela", "Ferro Carril Oeste", "Almagro", "Defensa y Justicia", "Tiro Federal"],
