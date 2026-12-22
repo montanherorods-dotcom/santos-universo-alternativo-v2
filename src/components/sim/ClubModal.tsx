@@ -140,27 +140,44 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
   }, [roster, filterText, sortCol, sortDir, year, semester]);
 
   const records = useMemo(() => {
+    const datedFx = [
+      ...s.history.flatMap((h) => h.fixtures.filter((f) => f.played && !f.skipped && (f.home === club || f.away === club)).map((f) => ({ f, yr: h.season }))),
+      ...s.fixtures.filter((f) => f.played && !f.skipped && (f.home === club || f.away === club)).map((f) => ({ f, yr: s.season })),
+    ].sort((a, b) => a.yr - b.yr || a.f.date - b.f.date);
+
+    const fmtD = (d: number, yr: number) => `Dia ${String(d).padStart(2, "0")}/${yr}`;
     let bestWin = { diff: -1, text: "—" }, worstLoss = { diff: -1, text: "—" };
-    let curUnbeaten = 0, maxUnbeaten = 0, curWin = 0, maxWin = 0, curNoWin = 0, maxNoWin = 0, curLoss = 0, maxLoss = 0;
-    const sorted = [...allFx].sort((a, b) => a.date - b.date);
-    for (const f of sorted) {
+    const mkSeq = () => ({ cur: 0, curStart: "", max: 0, start: "", end: "" });
+    const unbeaten = mkSeq(), win = mkSeq(), noWin = mkSeq(), loss = mkSeq();
+
+    const bump = (seq: ReturnType<typeof mkSeq>, label: string) => {
+      if (seq.cur === 0) seq.curStart = label;
+      seq.cur++;
+      if (seq.cur > seq.max) { seq.max = seq.cur; seq.start = seq.curStart; seq.end = label; }
+    };
+    const reset = (seq: ReturnType<typeof mkSeq>) => { seq.cur = 0; seq.curStart = ""; };
+
+    for (const { f, yr } of datedFx) {
       const isH = f.home === club;
       const gf = (isH ? f.hg : f.ag) ?? 0, ga = (isH ? f.ag : f.hg) ?? 0;
       const opp = isH ? f.away : f.home;
+      const lbl = fmtD(f.date, yr);
       if (gf > ga) {
-        curWin++; curUnbeaten++; curNoWin = 0; curLoss = 0;
-        if (gf - ga > bestWin.diff) bestWin = { diff: gf - ga, text: `${club} ${gf} x ${ga} ${opp} (${f.comp})` };
+        bump(win, lbl); bump(unbeaten, lbl); reset(noWin); reset(loss);
+        if (gf - ga > bestWin.diff) bestWin = { diff: gf - ga, text: `${club} ${gf} x ${ga} ${opp} (${f.comp} · ${lbl})` };
       } else if (gf < ga) {
-        curLoss++; curNoWin++; curWin = 0; curUnbeaten = 0;
-        if (ga - gf > worstLoss.diff) worstLoss = { diff: ga - gf, text: `${club} ${gf} x ${ga} ${opp} (${f.comp})` };
+        bump(loss, lbl); bump(noWin, lbl); reset(win); reset(unbeaten);
+        if (ga - gf > worstLoss.diff) worstLoss = { diff: ga - gf, text: `${club} ${gf} x ${ga} ${opp} (${f.comp} · ${lbl})` };
       } else {
-        curUnbeaten++; curNoWin++; curWin = 0; curLoss = 0;
+        bump(unbeaten, lbl); bump(noWin, lbl); reset(win); reset(loss);
       }
-      maxWin = Math.max(maxWin, curWin); maxUnbeaten = Math.max(maxUnbeaten, curUnbeaten);
-      maxNoWin = Math.max(maxNoWin, curNoWin); maxLoss = Math.max(maxLoss, curLoss);
     }
-    return { bestWin: bestWin.text, worstLoss: worstLoss.text, maxUnbeaten, maxWin, maxNoWin, maxLoss };
-  }, [allFx, club]);
+    const fmtSeq = (sq: ReturnType<typeof mkSeq>) => sq.max > 0 ? `${sq.max} jogos (De ${sq.start} a ${sq.end})` : "0 jogos";
+    return {
+      bestWin: bestWin.text, worstLoss: worstLoss.text,
+      maxUnbeaten: fmtSeq(unbeaten), maxWin: fmtSeq(win), maxNoWin: fmtSeq(noWin), maxLoss: fmtSeq(loss),
+    };
+  }, [s.history, s.fixtures, s.season, club]);
 
   const versus = useMemo(() => clubVersusStats(s, club), [s, club]);
   const titles = useMemo(() => {
@@ -373,10 +390,10 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
             </div>
             <div className="rounded border border-border p-3 space-y-1.5">
               <h4 className="font-bold uppercase text-gold-deep">Sequências Históricas</h4>
-              <p><strong>Maior sequência invicta:</strong> {records.maxUnbeaten} jogos</p>
-              <p><strong>Maior sequência de vitórias:</strong> {records.maxWin} jogos</p>
-              <p><strong>Maior sequência sem vencer:</strong> {records.maxNoWin} jogos</p>
-              <p><strong>Maior sequência de derrotas:</strong> {records.maxLoss} jogos</p>
+              <p><strong>Maior sequência invicta:</strong> {records.maxUnbeaten}</p>
+              <p><strong>Maior sequência de vitórias:</strong> {records.maxWin}</p>
+              <p><strong>Maior sequência sem vencer:</strong> {records.maxNoWin}</p>
+              <p><strong>Maior sequência de derrotas:</strong> {records.maxLoss}</p>
             </div>
           </div>
         )}
