@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { Download, Globe, History, Upload } from "lucide-react";
+import { Download, FileSpreadsheet, Globe, History, RotateCcw, Upload } from "lucide-react";
 import { SimProvider, useSim } from "@/sim/store";
 import { importHistoricalBackup, normalizeState } from "@/sim/engine";
+import { parseHistoricalGoalsCsv } from "@/sim/historicalGoals";
+import { buildSeason2000State } from "@/sim/season2000Reset";
 import { CalendarTab } from "@/components/sim/CalendarTab";
 import { StandingsTab } from "@/components/sim/StandingsTab";
 import { SquadTab } from "@/components/sim/SquadTab";
@@ -35,11 +37,13 @@ export const Route = createFileRoute("/")({
 const TABS = ["Calendário & Jogos", "Classificação & Chaves", "Elenco Santos", "Transferências", "Estatísticas", "Virada de Temporada"];
 
 function App() {
-  const { s, replace } = useSim();
+  const { s, update, replace } = useSim();
   const { openDirectory } = useWorldNav();
   const [tab, setTab] = useState(0);
   const file = useRef<HTMLInputElement>(null);
   const histFile = useRef<HTMLInputElement>(null);
+  const goalsCsvFile = useRef<HTMLInputElement>(null);
+
   const exportJson = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(s, null, 2)], { type: "application/json" }));
     const a = document.createElement("a"); a.href = url; a.download = `santos-sim-${s.season}.json`; a.click(); URL.revokeObjectURL(url);
@@ -58,6 +62,23 @@ function App() {
       alert(err instanceof Error ? err.message : "Arquivo histórico inválido.");
     }
   };
+  const importGoalsCsv = async (f: File) => {
+    try {
+      const text = await f.text();
+      let count = 0;
+      update((d) => { count = parseHistoricalGoalsCsv(d, text); });
+      alert(`${count} partidas históricas (70s → 00s) carregadas com sucesso!`);
+    } catch {
+      alert("Erro ao ler o arquivo CSV de gols históricos.");
+    }
+  };
+  const resetTo2000 = () => {
+    if (!confirm("Retroceder para a temporada 2000 com os clubes oficiais de 2000 (mantendo seus atletas, paralelos Ogol e gols históricos)?")) return;
+    replace(buildSeason2000State(s));
+    setTab(0);
+    alert("Temporada 2000 iniciada com sucesso (atletas e gols históricos preservados)!");
+  };
+
   return (
     <div className="min-h-screen">
       <header className="bg-primary text-primary-foreground">
@@ -68,11 +89,14 @@ function App() {
           </div>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-gold" onClick={openDirectory}><Globe className="h-4 w-4" />Clubes & Atletas (Ogol)</button>
+            <button className="btn" onClick={() => goalsCsvFile.current?.click()}><FileSpreadsheet className="h-4 w-4" />Importar Gols 70s (CSV)</button>
+            <button className="btn" onClick={resetTo2000}><RotateCcw className="h-4 w-4" />Voltar p/ 2000</button>
             <button className="btn btn-gold" onClick={exportJson}><Download className="h-4 w-4" />Exportar Backup (JSON)</button>
             <button className="btn" onClick={() => file.current?.click()}><Upload className="h-4 w-4" />Importar Backup</button>
             <button className="btn" onClick={() => histFile.current?.click()}><History className="h-4 w-4" />Importar Temporada Histórica (JSON)</button>
             <input ref={file} type="file" accept="application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importJson(f); e.target.value = ""; }} />
             <input ref={histFile} type="file" accept="application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importHistoryJson(f); e.target.value = ""; }} />
+            <input ref={goalsCsvFile} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importGoalsCsv(f); e.target.value = ""; }} />
           </div>
         </div>
         <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4">
