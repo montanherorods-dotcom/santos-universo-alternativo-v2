@@ -231,8 +231,12 @@ export function parseOgolAthleteHtml(s: State, html: string, targetYear: number,
 
     const year = is70sEra && baseYr < 1988 ? baseYr + 30 : baseYr;
     const clubRawFull = cells[clubColIdx] ?? "";
-    const loanMatch = clubRawFull.match(/^(.+?)\s*\(emp\.?\s*([^)]+)\)/i) || clubRawFull.match(/^(.+?)\s*\[emp\.?\s*([^\]]+)\]/i);
-    const rawClub = (loanMatch ? loanMatch[1]! : clubRawFull).trim();
+    const loanMatch =
+      clubRawFull.match(/^(.+?)\s*\(E\)\s*\[([^\]]+)\]/i) ||
+      clubRawFull.match(/^(.+?)\s*\(emp\.?\s*([^)]+)\)/i) ||
+      clubRawFull.match(/^(.+?)\s*\[emp\.?\s*([^\]]+)\]/i);
+    const isSimpleLoan = !loanMatch && /\(E\)\s*$/i.test(clubRawFull);
+    const rawClub = (loanMatch ? loanMatch[1]! : isSimpleLoan ? clubRawFull.replace(/\(E\)\s*$/i, "") : clubRawFull).trim();
     const rawParent = (loanMatch ? loanMatch[2]! : "").trim();
     if (!rawClub || /^(total|época|ano)/i.test(rawClub)) return;
 
@@ -244,7 +248,7 @@ export function parseOgolAthleteHtml(s: State, html: string, targetYear: number,
     const nums = cells.slice(clubColIdx + 1).map((c) => (/^\d+$/.test(c) ? Number(c) : null)).filter((n): n is number => n !== null);
     rawRows.push({
       year, semester, rawClub, matchedClub: resClub.club, unmatchedClub: resClub.unmatched,
-      isLoan: Boolean(loanMatch), rawParentClub: rawParent, matchedParentClub: resParent.club,
+      isLoan: Boolean(loanMatch || isSimpleLoan), rawParentClub: rawParent, matchedParentClub: resParent.club,
       j: nums[0] ?? 0, g: nums[1] ?? 0,
     });
   });
