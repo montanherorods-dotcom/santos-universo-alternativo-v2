@@ -7,6 +7,8 @@ import historicalRecovery from "./historical-recovery.json";
 import { advanceStateFixtures, computeAutoSerieCReps, ensureStateLeagues, estDate, generateStateFixtures, stateChampion, stateRelegated, suggestStatePromotions } from "./estaduais";
 import { advanceSerieDFixtures, buildRegionalGroups } from "./serieD";
 import { advanceForeignLeagues, advanceForeignYear, generateForeignSeason, uclChampion } from "./foreignLeagues";
+import { defaultForeignRating, foreignCountryOf } from "./foreignData";
+
 
 export type Comp = "PAU" | "EST" | "LIB" | "MER" | "CDB" | "SA" | "SB" | "SC" | "SD" | "MUN" | "REC";
 export const COMP_NAMES: Record<Comp, string> = {
@@ -307,9 +309,9 @@ export const pauDate = (round: number) => estDate(round);
 const GROUP_DATES = Array.of(4, 6, 8, 10, 12, 14);
 const p2 = (a: number, b: number): [number, number] => [a, b];
 export const KO_DATES: Record<string, Record<string, [number, number]>> = {
-  CDB: { PRE: p2(1, 2), SEL: p2(53, 54), F1: p2(4, 6), F2: p2(8, 10), F3: p2(12, 14), QF: p2(16, 18), SF: p2(20, 22), F: p2(26, 27) },
-  LIB: { QF: p2(16, 18), SF: p2(20, 22), F: p2(26, 27) },
-  MER: { PRE: p2(1, 2), QF: p2(16, 18), SF: p2(20, 22), F: p2(26, 27) },
+  CDB: { PRE: p2(1, 2), SEL: p2(53, 54), F1: p2(4, 6), F2: p2(8, 10), F3: p2(12, 14), QF: p2(16, 18), SF: p2(20, 22), F: p2(24, 26) },
+  LIB: { QF: p2(16, 18), SF: p2(20, 22), F: p2(24, 26) },
+  MER: { PRE: p2(1, 2), QF: p2(16, 18), SF: p2(20, 22), F: p2(24, 26) },
   SA: { QF: p2(47, 48), SF: p2(49, 50), F: p2(51, 52) },
   SB: { QF: p2(47, 48), SF: p2(49, 50), F: p2(51, 52) },
   SC: { QF: p2(48, 49), SF: p2(50, 51), F: p2(52, 53) },
@@ -633,7 +635,8 @@ export function simFixture(s: State, f: Fixture) {
   const dh = REAL_DIV_2000[f.home], da = REAL_DIV_2000[f.away];
   if (real && dh && dh === da && dh !== "X") { [f.hg, f.ag] = real; }
   else {
-    const rh = s.ratings[f.home] ?? 55, ra = s.ratings[f.away] ?? 55;
+    const rh = s.ratings[f.home] ?? (foreignCountryOf(f.home) ? defaultForeignRating(f.home) : 55);
+    const ra = s.ratings[f.away] ?? (foreignCountryOf(f.away) ? defaultForeignRating(f.away) : 55);
     const d = (rh - ra) / 22;
     f.hg = poisson(1.2 * Math.exp(d * 0.6) + (f.neutral ? 0 : 0.3));
     f.ag = poisson(1.0 * Math.exp(-d * 0.6));
@@ -718,6 +721,12 @@ function olympicPairs(ranked: string[]): [string, string][] {
 }
 
 export function advance(s: State) {
+  for (const f of s.fixtures) {
+    if ((f.comp === "CDB" || f.comp === "LIB" || f.comp === "MER") && f.stage === "F") {
+      if (f.leg === 1 && f.date === 26) { f.date = 24; f.id = f.id.replace(/\|26$/, "|24"); }
+      if (f.leg === 2 && f.date === 27) { f.date = 26; f.id = f.id.replace(/\|27$/, "|26"); }
+    }
+  }
   let changed = true;
   while (changed) {
     changed = advanceStateFixtures(s) || advanceSerieDFixtures(s) || advanceForeignLeagues(s);
