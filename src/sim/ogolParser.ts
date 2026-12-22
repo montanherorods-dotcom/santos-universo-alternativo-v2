@@ -49,32 +49,33 @@ export interface ParsedAthleteResult {
 
 export async function fetchOgolHtml(input: string): Promise<string> {
   const raw = input.trim();
-  // Se o usuário colou o conteúdo/HTML copiado direto da página do Ogol (Ctrl+A / Ctrl+C), processa na hora
-  if (!/^https?:\/\//i.test(raw) && raw.length > 40) {
-    return raw;
-  }
+  if (!/^https?:\/\//i.test(raw) && raw.length > 40) return raw;
+
+  const cleanUrl = raw.replace(/^https?:\/\//i, "");
   const endpoints = [
-    `/api/ogol?url=${encodeURIComponent(raw)}`,
+    `https://jina.ai{cleanUrl}`,
     `https://allorigins.win{encodeURIComponent(raw)}`,
     `https://corsproxy.io{encodeURIComponent(raw)}`,
+    `/api/ogol?url=${encodeURIComponent(raw)}`,
   ];
+
   for (const ep of endpoints) {
     try {
-      const res = await fetch(ep);
+      const res = await fetch(ep, { headers: { accept: "text/plain, text/html, application/json" } });
       if (!res.ok) continue;
       const text = await res.text();
       if (text.trim().startsWith("{")) {
         const json = JSON.parse(text) as { ok?: boolean; html?: string; contents?: string };
         const body = json.html ?? json.contents ?? "";
-        if (body.length > 200 && !/Just a moment|cf-browser-verification/i.test(body)) return body;
-      } else if (text.length > 200 && !/Just a moment|cf-browser-verification/i.test(text)) {
+        if (body.length > 250 && !/Just a moment|cf-browser-verification|Access denied/i.test(body)) return body;
+      } else if (text.length > 250 && !/Just a moment|cf-browser-verification|Access denied/i.test(text)) {
         return text;
       }
     } catch {
       // tenta próximo endpoint
     }
   }
-  throw new Error("O Ogol bloqueou a leitura automática da URL. Dica: abra o link no navegador, aperte Ctrl+A e Ctrl+C, e cole o texto aqui no mesmo campo!");
+  throw new Error("Não foi possível acessar esta URL do Ogol no momento. Verifique se o link está correto ou cole o texto da página.");
 }
 
 function mapOgolPosToCm(raw: string): { lines: CmLine[]; sides: CmSide[]; text: string } {
@@ -138,6 +139,26 @@ export function parseOgolClubHtml(s: State, html: string, targetYear: number, is
       ...(ogolUrl ? { ogolUrl } : {}),
     });
   });
+
+  if (players.length === 0) {
+    const mdLines = html.split(/\r?\n/);
+    for (const line of mdLines) {
+      const linkM = line.match(/\[([^\]]{2,45})\]\((https?:\/\/[^\s)]*ogol\.com\.br\/jogador\/[^\s)]+)\)/i);
+      if (!linkM) continue;
+      const name = linkM[1]!.replace(/\s+/g, " ").trim();
+      if (!name || seen.has(name.toLowerCase())) continue;
+      seen.add(name.toLowerCase());
+      const numM = line.match(/^\s*\|?\s*(\d{1,2})\b/);
+      const number = numM ? Number(numM[1]) : players.length + 1;
+      const ageM = line.match(/\b(1[6-9]|[2-4]\d)\s*anos\b/i);
+      const yrM = line.match(/\b(19\d{2}|20\d{2})\b/);
+      let birthYear = yrM ? Number(yrM[1]) : ageM ? targetYear - Number(ageM[1]) : targetYear - 24;
+      if (is70sEra && birthYear < 1968) birthYear += 30;
+      const cm = mapOgolPosToCm(line);
+      const isLoaned = /empr[ée]stimo|\(emp/i.test(line);
+      players.push({ number, name, birthYear, country: "Brasil", cmLines: cm.lines, cmSides: cm.sides, cmPosText: cm.text, isLoaned, ogolUrl: linkM[2]! });
+    }
+  }
 
   return { rawClubName: titleRaw, matchedClub: resolved.club, unmatchedClub: resolved.unmatched, players };
 }
