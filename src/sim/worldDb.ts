@@ -1,0 +1,226 @@
+import { ALL_FOREIGN_LEAGUES, FOREIGN_LEAGUE_MAP, foreignCountryOf } from "./foreignData";
+import { STATE_LEAGUES_2000, stateOf } from "./data";
+import { STATE_SECOND_DIVISIONS_2008 } from "./estaduais";
+import { normalizeSumula, type Comp, type Fixture, type Player, type Sector, type Semester, type State, type Sumula } from "./engine";
+
+export type CmLine = "GK" | "D" | "DM" | "M" | "AM" | "A";
+export type CmSide = "D" | "E" | "C";
+
+export interface WorldCareerSlot {
+  year: number;
+  semester: Semester;
+  club: string;
+  paralelo70s?: string;
+  paralelo00s?: string;
+  origin?: "" | "emp." | "VE";
+  parentClub?: string;
+  j?: number;
+  g?: number;
+}
+
+export interface WorldAthlete {
+  id: string;
+  name70s: string;
+  name00s: string;
+  number: number;
+  birthYear: number;
+  country: string;
+  sector: Sector;
+  cmLines: CmLine[];
+  cmSides: CmSide[];
+  cmPosText: string;
+  ogolUrl?: string;
+  career: WorldCareerSlot[];
+}
+
+export interface WorldTransferRow {
+  year: number;
+  semester: Semester;
+  direction: "in" | "out";
+  athleteId: string;
+  name70s: string;
+  name00s: string;
+  position: string;
+  otherClub: string;
+  kind: "definitivo" | "emp." | "VE" | "fim_emp";
+}
+
+export interface WorldDbState {
+  athletes: WorldAthlete[];
+  ogolClubMap: Record<string, string>;
+  ogolAthleteMap: Record<string, string>;
+  globalSumulas: Record<string, Sumula>;
+}
+
+/** De-Para base Ogol -> Simulador. */
+export const OGOL_CLUB_ALIASES: Record<string, string> = {
+  "santos fc": "Santos", "se palmeiras": "Palmeiras", "sc corinthians paulista": "Corinthians",
+  "são paulo fc": "São Paulo", "cr flamengo": "Flamengo", "cr vasco da gama": "Vasco",
+  "fluminense fc": "Fluminense", "botafogo fr": "Botafogo-RJ", "cruzeiro ec": "Cruzeiro",
+  "clube atlético mineiro": "Atlético-MG", "sc internacional": "Internacional", "grêmio fbpa": "Grêmio",
+  "clube atlético paranaense": "Atlético-PR", "coritiba fbc": "Coritiba", "ec bahia": "Bahia",
+  "ec vitória": "Vitória", "sport club do recife": "Sport", "santa cruz fc": "Santa Cruz",
+  "clube náutico capibaribe": "Náutico", "ceará sc": "Ceará", "fortaleza ec": "Fortaleza",
+  "goiás ec": "Goiás", "aa ponte preta": "Ponte Preta", "guarani fc": "Guarani",
+  "associação portuguesa de desportos": "Portuguesa", "ad são caetano": "São Caetano",
+  "criciúma ec": "Criciúma", "figueirense fc": "Figueirense", "avaí fc": "Avaí",
+  "paraná clube": "Paraná", "américa fc (rn)": "América-RN", "américa mineiro": "América-MG",
+  "real madrid cf": "Real Madrid", "fc barcelona": "Barcelona", "sevilla fc": "Sevilla",
+  "valencia cf": "Valencia", "club atlético de madrid": "Atlético de Madrid",
+  "fc internazionale": "Internazionale", "ac milan": "Milan", "as roma": "Roma",
+  "juventus fc": "Juventus", "ss lazio": "Lazio", "acf fiorentina": "Fiorentina",
+  "manchester united fc": "Manchester United", "chelsea fc": "Chelsea", "liverpool fc": "Liverpool",
+  "arsenal fc": "Arsenal", "tottenham hotspur fc": "Tottenham", "manchester city fc": "Manchester City",
+  "olympique lyonnais": "Lyon", "olympique de marseille": "Olympique de Marseille",
+  "paris saint-germain fc": "Paris Saint-Germain", "fc girondins de bordeaux": "Bordeaux",
+  "fc bayern münchen": "Bayern de Munique", "sv werder bremen": "Werder Bremen",
+  "fc schalke 04": "Schalke 04", "borussia dortmund": "Borussia Dortmund",
+  "fc porto": "Porto", "sl benfica": "Benfica", "sporting cp": "Sporting",
+  "psv eindhoven": "PSV", "afc ajax": "Ajax", "feyenoord rotterdam": "Feyenoord",
+  "ca boca juniors": "Boca Juniors", "ca river plate": "River Plate",
+  "ca independiente": "Independiente", "racing club": "Racing", "ca san lorenzo": "San Lorenzo",
+};
+
+export function formatCmPosition(lines: CmLine[], sides: CmSide[], fallback = ""): string {
+  if (!lines.length) return fallback;
+  const linePart = lines.join("/");
+  const sidePart = lines.includes("GK") ? "" : sides.join("");
+  return sidePart ? `${linePart} ${sidePart}` : linePart;
+}
+
+export function sectorFromCmLines(lines: CmLine[]): Sector {
+  if (lines.includes("GK")) return "G";
+  if (lines.includes("D") || lines.includes("DM")) return "D";
+  if (lines.includes("A") || lines.includes("AM")) return "A";
+  return "M";
+}
+
+export function ensureWorldDb(s: State): WorldDbState {
+  const ext = s as State & { worldDb?: WorldDbState };
+  if (!ext.worldDb) {
+    ext.worldDb = { athletes: [], ogolClubMap: {}, ogolAthleteMap: {}, globalSumulas: {} };
+  }
+  return ext.worldDb;
+}
+export function allKnownClubs(s: State): string[] {
+  const set = new Set<string>([
+    ...s.participants.sa, ...s.participants.sb, ...s.participants.scReleg,
+    ...s.participants.scReps.map((r) => r.team), ...s.participants.pau,
+    ...s.participants.lib, ...s.participants.mer, ...s.participants.merPre,
+    ...Object.values(STATE_LEAGUES_2000).flat(),
+    ...Object.values(STATE_SECOND_DIVISIONS_2008).flat(),
+    ...ALL_FOREIGN_LEAGUES.flatMap((l) => [...l.divA, ...l.divB]),
+    ...s.fixtures.flatMap((f) => [f.home, f.away]),
+  ]);
+  return [...set].filter(Boolean).sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
+export function resolveOgolClub(s: State, rawName: string): { club: string | null; unmatched: string } {
+  const clean = rawName.replace(/\s+/g, " ").trim();
+  if (!clean) return { club: null, unmatched: "" };
+  const wdb = ensureWorldDb(s);
+  const key = clean.toLowerCase();
+  if (wdb.ogolClubMap[key]) return { club: wdb.ogolClubMap[key]!, unmatched: "" };
+  if (OGOL_CLUB_ALIASES[key]) return { club: OGOL_CLUB_ALIASES[key]!, unmatched: "" };
+  const known = allKnownClubs(s);
+  const exact = known.find((c) => c.toLowerCase() === key);
+  if (exact) return { club: exact, unmatched: "" };
+  const base = key.replace(/-[a-z]{2}$/, "").replace(/\b(fc|ec|sc|ac|ca|cd|cf|cr|se|aa|ad)\b/g, "").trim();
+  const fuzzy = known.find((c) => c.toLowerCase().replace(/-[a-z]{2}$/, "").trim() === base);
+  if (fuzzy) return { club: fuzzy, unmatched: "" };
+  return { club: null, unmatched: clean };
+}
+
+export function clubLocationInfo(club: string): { country: string; state: string } {
+  const fCode = foreignCountryOf(club);
+  if (fCode) return { country: FOREIGN_LEAGUE_MAP[fCode]?.name ?? fCode, state: "—" };
+  const uf = stateOf(club);
+  return { country: "Brasil", state: uf || "—" };
+}
+
+export function sumulaForFixture(s: State, fixtureId: string): Sumula | undefined {
+  return s.sumulas[fixtureId] ?? ensureWorldDb(s).globalSumulas[fixtureId];
+}
+
+export function saveGlobalSumula(s: State, fixtureId: string, sm: Sumula) {
+  const f = s.fixtures.find((x) => x.id === fixtureId);
+  if (f && (f.home === "Santos" || f.away === "Santos")) {
+    s.sumulas[fixtureId] = normalizeSumula(sm);
+  } else {
+    ensureWorldDb(s).globalSumulas[fixtureId] = normalizeSumula(sm);
+  }
+}
+
+export function clubSemesterRoster(s: State, club: string, year: number, semester: Semester): {
+  roster: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot; isLoanedIn: boolean; missingParallel: boolean }>;
+  loanedOut: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot }>;
+  transfers: WorldTransferRow[];
+} {
+  const wdb = ensureWorldDb(s);
+  const roster: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot; isLoanedIn: boolean; missingParallel: boolean }> = [];
+  const loanedOut: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot }> = [];
+  const transfers: WorldTransferRow[] = [];
+
+  const prevYear = semester === 1 ? year - 1 : year;
+  const prevSem: Semester = semester === 1 ? 2 : 1;
+
+  for (const ath of wdb.athletes) {
+    const cur = ath.career.find((c) => c.year === year && c.semester === semester);
+    const prev = ath.career.find((c) => c.year === prevYear && c.semester === prevSem);
+    const n70 = (cur?.paralelo70s ?? ath.name70s).trim();
+    const n00 = (cur?.paralelo00s ?? ath.name00s).trim();
+    const missingParallel = !n70 || !n00;
+
+    if (cur && cur.club === club) {
+      const isLoanedIn = cur.origin === "emp." || Boolean(cur.parentClub && cur.parentClub !== club);
+      roster.push({ athlete: ath, slot: cur, isLoanedIn, missingParallel });
+      if (!prev || prev.club !== club) {
+        transfers.push({
+          year, semester, direction: "in", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "—",
+          position: ath.cmPosText || ath.sector, otherClub: cur.parentClub || prev?.club || "Base / Livre",
+          kind: cur.origin === "emp." ? "emp." : cur.origin === "VE" ? "VE" : "definitivo",
+        });
+      }
+    }
+    if (cur && cur.parentClub === club && cur.club !== club) {
+      loanedOut.push({ athlete: ath, slot: cur });
+    }
+    if (prev && prev.club === club && (!cur || cur.club !== club)) {
+      transfers.push({
+        year, semester, direction: "out", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "—",
+        position: ath.cmPosText || ath.sector, otherClub: cur?.club || "Sem clube / Fim contrato",
+        kind: cur?.origin === "emp." ? "emp." : prev.parentClub ? "fim_emp" : "definitivo",
+      });
+    }
+  }
+  return { roster, loanedOut, transfers };
+}
+
+export function clubAllFixtures(s: State, club: string): Fixture[] {
+  const hist = s.history.flatMap((h) => h.fixtures.filter((f) => f.played && !f.skipped && (f.home === club || f.away === club)));
+  const cur = s.fixtures.filter((f) => f.played && !f.skipped && (f.home === club || f.away === club));
+  return [...hist, ...cur];
+}
+
+export function clubVersusStats(s: State, club: string) {
+  const fx = clubAllFixtures(s, club);
+  const map = new Map<string, { opp: string; j: number; v: number; e: number; d: number; gp: number; gc: number; goalsByPlayer: Record<string, number> }>();
+  for (const f of fx) {
+    const isH = f.home === club;
+    const opp = isH ? f.away : f.home;
+    const gf = (isH ? f.hg : f.ag) ?? 0;
+    const ga = (isH ? f.ag : f.hg) ?? 0;
+    const row = map.get(opp) ?? { opp, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, goalsByPlayer: {} };
+    row.j++; row.gp += gf; row.gc += ga;
+    if (gf > ga) row.v++; else if (gf < ga) row.d++; else row.e++;
+    const sm = sumulaForFixture(s, f.id);
+    if (sm) {
+      const n = normalizeSumula(sm);
+      for (const [pid, g] of Object.entries(n.goals)) {
+        row.goalsByPlayer[pid] = (row.goalsByPlayer[pid] ?? 0) + g;
+      }
+    }
+    map.set(opp, row);
+  }
+  return [...map.values()].sort((a, b) => b.j - a.j || b.v - a.v || a.opp.localeCompare(b.opp, "pt-BR"));
+}
