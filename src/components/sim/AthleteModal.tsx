@@ -161,8 +161,20 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
         <section className="rounded border border-border bg-muted/30 p-3 space-y-2">
           <div className="text-xs font-semibold uppercase text-gold-deep">Importar / Atualizar via Link do Ogol</div>
           <div className="flex flex-wrap gap-2">
-            <input className="field flex-1" placeholder="Cole aqui o link da página do atleta no Ogol (https://ogol.com.br...)" value={ogolUrl} onChange={(e) => setOgolUrl(e.target.value)} />
+            <input className="field flex-1" placeholder="Cole o link ou use o Favorito 'Enviar p/ Simulador'" value={ogolUrl} onChange={(e) => setOgolUrl(e.target.value)} />
             <button onClick={handleImportOgol} disabled={loadingOgol} className="btn btn-gold text-xs">{loadingOgol ? "Lendo Ogol…" : "Ler Link do Ogol"}</button>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const clip = await navigator.clipboard.readText();
+                  if (clip) { setOgolUrl(clip); }
+                } catch { setOgolError("Clique no campo e aperte Ctrl+V."); }
+              }}
+              className="btn text-xs"
+            >
+              Ler Aba Ogol
+            </button>
           </div>
           {ogolError && <p className="text-xs font-semibold text-destructive">{ogolError}</p>}
           {unmatched.length > 0 && (
