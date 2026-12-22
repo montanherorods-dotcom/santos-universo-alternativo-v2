@@ -218,14 +218,21 @@ export function advanceStateFixtures(s: State): boolean {
     delete s.stateTables;
     changed = true;
   }
-  if (s.revealed >= 25 && !s.stateTables) {
+  const activeUfsCheck = activeSerieAUfs(s.participants.sa);
+  const missingSummaryA1 = s.stateTables && ALL_OTHER_UFS.some((uf) => !activeUfsCheck.has(uf) && !s.stateTables?.[uf]);
+  if (s.revealed >= 25 && (!s.stateTables || missingSummaryA1)) {
+    const firstDivs = ensureStateLeagues(s.participants);
     const secondDivs = ensureStateSecondDivisions(s.participants);
-    const tables: Record<string, Row[]> = {};
+    const tables: Record<string, Row[]> = { ...(s.stateTables ?? {}) };
     for (const uf of ALL_27_UFS) {
+      if (uf !== "SP" && !activeUfsCheck.has(uf) && !tables[uf]) {
+        const teamsA1 = firstDivs[uf] ?? [];
+        if (teamsA1.length >= 2) tables[uf] = generateWeightedTable(s, teamsA1);
+      }
       const teamsA2 = secondDivs[uf] ?? [];
-      if (teamsA2.length >= 2) tables[`${uf}_A2`] = generateWeightedTable(s, teamsA2);
+      if (teamsA2.length >= 2 && !tables[`${uf}_A2`]) tables[`${uf}_A2`] = generateWeightedTable(s, teamsA2);
     }
-    tables["SP_A3"] = generateWeightedTable(s, ensurePaulistaA3(s.participants));
+    if (!tables["SP_A3"]) tables["SP_A3"] = generateWeightedTable(s, ensurePaulistaA3(s.participants));
     s.stateTables = tables;
     changed = true;
   }
@@ -290,13 +297,26 @@ export function advanceStateFixtures(s: State): boolean {
   }
 
   for (const uf of ALL_OTHER_UFS) {
-    if (uf === "RJ" || uf === "MG" || !activeUfs.has(uf)) continue;
+    if (uf === "RJ" || uf === "MG") continue;
     const stL = `${uf}_L`, stF = `${uf}_F`;
-    if (!has(stF) && done(stL)) {
-      const t = stateTable(s, uf).map((r) => r.team);
-      if (t.length >= 2) {
-        addSingleEst(stF, uf, t[0]!, t[1]!, estDate(15));
+    if (activeUfs.has(uf)) {
+      if (!has(stF) && done(stL)) {
+        const t = stateTable(s, uf).map((r) => r.team);
+        if (t.length >= 2) {
+          addSingleEst(stF, uf, t[0]!, t[1]!, estDate(15));
+          changed = true;
+        }
+      }
+    } else {
+      if (s.revealed < 25 && has(stF)) {
+        s.fixtures = s.fixtures.filter((f) => !(f.comp === "EST" && f.stage === stF && !f.played));
         changed = true;
+      } else if (s.revealed >= 25 && !has(stF) && s.stateTables?.[uf]) {
+        const t = s.stateTables[uf]!.map((r) => r.team);
+        if (t.length >= 2) {
+          addSingleEst(stF, uf, t[0]!, t[1]!, estDate(15));
+          changed = true;
+        }
       }
     }
   }
