@@ -119,27 +119,25 @@ export function parseOgolClubHtml(s: State, html: string, targetYear: number, is
   let currentSectorLabel = "Meia";
   let skipCoachSection = false;
 
+  const detectSector = (raw: string): string | null => {
+    const clean = raw.replace(/\(\d+\)/g, "").replace(/\s+/g, " ").trim();
+    if (!clean || clean.length > 45) return null;
+    if (/^(treinador|comiss[ãa]o|t[ée]cnico|staff|diretor)/i.test(clean)) return "COACH";
+    if (/^(goleiros?|guarda-redes)$/i.test(clean)) return "Goleiro";
+    if (/^(defensores?|defesas?|zagueiros?|laterais)$/i.test(clean)) return "Defensor";
+    if (/^(m[ée]dios?|meias?|centrocampistas?|volantes?)$/i.test(clean)) return "Meia";
+    if (/^(atacantes?|avan[çc]ados?|pontas?)$/i.test(clean)) return "Atacante";
+    return null;
+  };
+
   const walker = doc.createTreeWalker(squadRoot, NodeFilter.SHOW_ELEMENT);
   let node = walker.nextNode() as Element | null;
   while (node) {
     const tag = node.tagName;
-    if (/^(H1|H2|H3|H4|H5|TH|CAPTION|DT)$/.test(tag) || /subtitle|header|title|group/i.test(node.className?.toString?.() ?? "")) {
-      const txt = (node.textContent ?? "").replace(/\s+/g, " ").trim();
-      if (/treinador|comiss[ãa]o|t[ée]cnico|staff/i.test(txt) && txt.length < 40) {
-        skipCoachSection = true;
-      } else if (/goleiro|guarda-redes/i.test(txt) && txt.length < 40) {
-        currentSectorLabel = "Goleiro";
-        skipCoachSection = false;
-      } else if (/defensor|defesa|zagueiro|lateral/i.test(txt) && txt.length < 40) {
-        currentSectorLabel = "Defensor";
-        skipCoachSection = false;
-      } else if (/m[ée]dio|meia|centrocampista/i.test(txt) && txt.length < 40) {
-        currentSectorLabel = "Meia";
-        skipCoachSection = false;
-      } else if (/atacante|avan[çc]ado/i.test(txt) && txt.length < 40) {
-        currentSectorLabel = "Atacante";
-        skipCoachSection = false;
-      }
+    if (node.children.length <= 2) {
+      const sec = detectSector(node.textContent ?? "");
+      if (sec === "COACH") skipCoachSection = true;
+      else if (sec) { currentSectorLabel = sec; skipCoachSection = false; }
     }
 
     if (!skipCoachSection && tag === "A") {
@@ -148,12 +146,13 @@ export function parseOgolClubHtml(s: State, html: string, targetYear: number, is
         const name = (node.textContent ?? "").replace(/\s+/g, " ").trim();
         if (name && name.length >= 2 && !/^\d+$/.test(name) && !seen.has(name.toLowerCase())) {
           seen.add(name.toLowerCase());
-          const card = node.closest("tr, .player, .entity, .zz-tpl-row, li, dd, div") ?? node.parentElement!;
-          const cardText = (card.textContent ?? "").replace(/\s+/g, " ");
-          const numMatch = cardText.match(/(?:^|\s)(\d{1,2})(?:\s|$)/);
+          const card = node.closest("tr, .player, .entity, .zz-tpl-row, li, dd, .staff") ?? node.parentElement?.parentElement ?? node.parentElement!;
+          const cardText = (card.textContent ?? "").replace(/\s+/g, " ").trim();
+          const numEl = card.querySelector("[class*='num'], [class*='shirt'], .number");
+          const numMatch = (numEl?.textContent ?? cardText).match(/(?:^|\s)(\d{1,2})(?:\s|$)/);
           const number = numMatch ? Number(numMatch[1]) : players.length + 1;
           const yearMatch = cardText.match(/\b(19[3-9]\d|20[0-2]\d)\b/);
-          const ageMatch = cardText.match(/\b(1[6-9]|[2-4]\d)\s*(?:anos|a\b)/i);
+          const ageMatch = cardText.match(/\b(1[6-9]|[2-4]\d)\s*(?:anos?|a\.?)\b/i) ?? cardText.match(/\((\d{2})\)/);
           let birthYear = yearMatch
             ? Number(yearMatch[1])
             : ageMatch
@@ -198,17 +197,36 @@ export function parseOgolAthleteHtml(s: State, html: string, targetYear: number,
 
   const rawRows: ParsedCareerRow[] = [];
   const unmatchedSet = new Set<string>();
+  let lastBaseYear: number | null = null;
+  let lastSubIdx = 0;
 
   doc.querySelectorAll("table tr").forEach((tr) => {
     const cells = [...tr.querySelectorAll("td")].map((td) => td.textContent?.replace(/\s+/g, " ").trim() ?? "");
     if (cells.length < 2) return;
-    const yrMatch = cells[0]?.match(/^(19\d{2}|20\d{2})(?:\s*[/-]\s*(\d{2,4}))?$/);
-    if (!yrMatch) return;
-    const baseYr = Number(yrMatch[1]);
-    const year = is70sEra && baseYr < 1988 ? baseYr + 30 : baseYr;
-    const semester: Semester = yrMatch[2] ? 2 : 1;
+    const yrCellIdx = cells.findIndex((c) => /^(19\d{2}|20\d{2})(?:\s*[/-]\s*(\d{2,4}))?$/.test(c));
+    let baseYr: number | null = null;
+    let semester: Semester = 1;
+    let clubColIdx = 1;
 
-    const clubRawFull = cells[1] ?? "";
+    if (yrCellIdx >= 0) {
+      const yrMatch = cells[yrCellIdx]!.match(/^(19\d{2}|20\d{2})(?:\s*[/-]\s*(\d{2,4}))?$/)!;
+      baseYr = Number(yrMatch[1]);
+      lastBaseYear = baseYr;
+      lastSubIdx = 0;
+      semester = yrMatch[2] ? 2 : 1;
+      clubColIdx = yrCellIdx + 1;
+    } else if (lastBaseYear !== null && tr.querySelector("a[href*='equipe'], a[href*='/clube']")) {
+      baseYr = lastBaseYear;
+      lastSubIdx++;
+      semester = lastSubIdx === 1 ? 2 : 1;
+      clubColIdx = cells.findIndex((c) => c.length >= 2 && !/^\d+$/.test(c) && c !== "-");
+      if (clubColIdx < 0) return;
+    } else {
+      return;
+    }
+
+    const year = is70sEra && baseYr < 1988 ? baseYr + 30 : baseYr;
+    const clubRawFull = cells[clubColIdx] ?? "";
     const loanMatch = clubRawFull.match(/^(.+?)\s*\(emp\.?\s*([^)]+)\)/i) || clubRawFull.match(/^(.+?)\s*\[emp\.?\s*([^\]]+)\]/i);
     const rawClub = (loanMatch ? loanMatch[1]! : clubRawFull).trim();
     const rawParent = (loanMatch ? loanMatch[2]! : "").trim();
@@ -219,7 +237,7 @@ export function parseOgolAthleteHtml(s: State, html: string, targetYear: number,
     const resParent = rawParent ? resolveOgolClub(s, rawParent) : { club: null, unmatched: "" };
     if (!resParent.club && resParent.unmatched) unmatchedSet.add(resParent.unmatched);
 
-    const nums = cells.slice(2).map((c) => (/^\d+$/.test(c) ? Number(c) : null)).filter((n): n is number => n !== null);
+    const nums = cells.slice(clubColIdx + 1).map((c) => (/^\d+$/.test(c) ? Number(c) : null)).filter((n): n is number => n !== null);
     rawRows.push({
       year, semester, rawClub, matchedClub: resClub.club, unmatchedClub: resClub.unmatched,
       isLoan: Boolean(loanMatch), rawParentClub: rawParent, matchedParentClub: resParent.club,
