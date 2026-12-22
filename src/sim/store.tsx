@@ -16,24 +16,35 @@ function cleanLegacyNames(data: unknown): unknown {
   return JSON.parse(json);
 }
 
+function safeSync(raw: unknown): State {
+  const st = normalizeState(cleanLegacyNames(raw) as State);
+  try {
+    if (st.started) {
+      advance(st);
+      if (st.revealed < 54) simulateRound(st, st.revealed + 1);
+    }
+  } catch (err) {
+    console.error("Aviso ao sincronizar rodada:", err);
+  }
+  return st;
+}
+
 export function SimProvider({ children }: { children: ReactNode }) {
   const [s, setS] = useState<State | null>(null);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(KEY);
       if (!raw) { setS(initialState()); return; }
-      const st = normalizeState(cleanLegacyNames(JSON.parse(raw)) as State);
-      if (st.started) {
-        advance(st);
-        if (st.revealed < 54) simulateRound(st, st.revealed + 1);
-      }
-      setS(st);
-    } catch { setS(initialState()); }
+      setS(safeSync(JSON.parse(raw)));
+    } catch (err) {
+      console.error("Erro ao ler save:", err);
+      setS(initialState());
+    }
   }, []);
   useEffect(() => { if (s) localStorage.setItem(KEY, JSON.stringify(s)); }, [s]);
   if (!s) return <div className="p-10 text-center text-muted-foreground">Carregando…</div>;
   const update = (fn: (d: State) => State | void) => setS((prev) => { if (!prev) return prev; const d = structuredClone(prev); return fn(d) ?? d; });
-  const replace = (next: State) => setS(normalizeState(cleanLegacyNames(next) as State));
+  const replace = (next: State) => setS(safeSync(next));
   return <SimCtx.Provider value={{ s, update, replace }}>{children}</SimCtx.Provider>;
 }
 export function useSim() { const c = useContext(SimCtx); if (!c) throw new Error("SimProvider ausente"); return c; }
