@@ -106,15 +106,23 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
     setUnmatched([]);
   };
 
+  const sortCareer = (list: WorldCareerSlot[]) =>
+    [...list].sort((a, b) => b.year - a.year || b.semester - a.semester);
+
   const addCareerRow = () => {
-    setCareer((prev) => [
-      { year: refYear, semester: refSem, club: clubs[0] ?? "Santos", paralelo70s: name70s, paralelo00s: name00s, origin: "", j: 0, g: 0 },
-      ...prev,
-    ]);
+    setCareer((prev) =>
+      sortCareer([
+        ...prev,
+        { year: refYear, semester: refSem, club: clubs[0] ?? "Santos", paralelo70s: name70s, paralelo00s: name00s, origin: "", j: 0, g: 0 },
+      ]),
+    );
   };
 
   const updateSlot = (idx: number, patch: Partial<WorldCareerSlot>) => {
-    setCareer((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
+    setCareer((prev) => {
+      const updated = prev.map((row, i) => (i === idx ? { ...row, ...patch } : row));
+      return patch.year !== undefined || patch.semester !== undefined ? sortCareer(updated) : updated;
+    });
   };
 
   const handleSaveAthlete = () => {
@@ -214,26 +222,31 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
         </section>
 
         <section className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase text-gold-deep">Carreira por Semestre (Paralelos editáveis + vínculo direto)</h3>
-            <button onClick={addCareerRow} className="btn py-1 text-xs">+ Adicionar Semestre</button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase text-gold-deep">Carreira por Semestre (Ordenada automaticamente · Paralelos editáveis)</h3>
+            <div className="flex gap-2">
+              {career.length > 0 && (
+                <button type="button" onClick={() => setCareer([])} className="btn py-1 text-xs text-destructive">Limpar Tudo</button>
+              )}
+              <button type="button" onClick={addCareerRow} className="btn btn-gold py-1 text-xs">+ Adicionar Semestre</button>
+            </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="p-1">Ano</th><th className="p-1">Sem</th><th className="p-1">Clube</th><th className="p-1">Origem</th><th className="p-1">Clube Origem</th><th className="p-1">Paralelo 70s</th><th className="p-1">Paralelo 00s</th><th className="p-1">J</th><th className="p-1">G</th><th className="p-1"></th></tr></thead>
+            <table className="w-full min-w-[780px] text-xs">
+              <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="p-1">Ano</th><th className="p-1">Sem</th><th className="p-1">Clube</th><th className="p-1">Origem</th><th className="p-1">Clube Origem</th><th className="p-1">Paralelo 70s</th><th className="p-1">Paralelo 00s</th><th className="p-1">J</th><th className="p-1">G</th><th className="p-1">Ação</th></tr></thead>
               <tbody>
                 {career.map((row, idx) => (
                   <tr key={idx} className="border-b border-border/50">
-                    <td className="p-1"><input type="number" className="field w-16 py-0.5" value={row.year} onChange={(e) => updateSlot(idx, { year: Number(e.target.value) })} /></td>
-                    <td className="p-1"><select className="field w-14 py-0.5" value={row.semester} onChange={(e) => updateSlot(idx, { semester: Number(e.target.value) as Semester })}><option value={1}>1º</option><option value={2}>2º</option></select></td>
-                    <td className="p-1"><div className="flex items-center gap-1"><select className="field w-36 py-0.5" value={row.club} onChange={(e) => updateSlot(idx, { club: e.target.value })}>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select>{row.club && <button type="button" onClick={() => onOpenClub(row.club, row.year, row.semester)} className="text-gold-deep underline font-bold">↗</button>}</div></td>
-                    <td className="p-1"><select className="field w-20 py-0.5" value={row.origin ?? ""} onChange={(e) => updateSlot(idx, { origin: e.target.value as "" | "emp." | "VE" })}><option value="">Normal</option><option value="emp.">emp.</option><option value="VE">VE</option></select></td>
-                    <td className="p-1">{row.origin === "emp." ? <div className="flex items-center gap-1"><select className="field w-32 py-0.5" value={row.parentClub ?? ""} onChange={(e) => updateSlot(idx, { parentClub: e.target.value })}><option value="">—</option>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select>{row.parentClub && <button type="button" onClick={() => onOpenClub(row.parentClub!, row.year, row.semester, "ELENCO")} className="text-primary underline font-bold">↗</button>}</div> : <span>—</span>}</td>
-                    <td className="p-1"><input className="field w-28 py-0.5" value={row.paralelo70s ?? name70s} onChange={(e) => updateSlot(idx, { paralelo70s: e.target.value })} /></td>
-                    <td className="p-1"><input className="field w-28 py-0.5" value={row.paralelo00s ?? name00s} onChange={(e) => updateSlot(idx, { paralelo00s: e.target.value })} /></td>
-                    <td className="p-1"><input type="number" className="field w-12 py-0.5" value={row.j ?? 0} onChange={(e) => updateSlot(idx, { j: Number(e.target.value) })} /></td>
-                    <td className="p-1"><input type="number" className="field w-12 py-0.5" value={row.g ?? 0} onChange={(e) => updateSlot(idx, { g: Number(e.target.value) })} /></td>
-                    <td className="p-1"><button type="button" onClick={() => setCareer((p) => p.filter((_, i) => i !== idx))} className="text-destructive font-bold">✕</button></td>
+                    <td className="p-1"><input type="number" min={2000} className="field w-20 py-1 text-center" value={row.year} onChange={(e) => updateSlot(idx, { year: Number(e.target.value) })} /></td>
+                    <td className="p-1"><select className="field w-16 py-1" value={row.semester} onChange={(e) => updateSlot(idx, { semester: Number(e.target.value) as Semester })}><option value={1}>1º</option><option value={2}>2º</option></select></td>
+                    <td className="p-1"><div className="flex items-center gap-1"><select className="field w-40 py-1" value={row.club} onChange={(e) => updateSlot(idx, { club: e.target.value })}>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select>{row.club && <button type="button" title="Abrir página do clube" onClick={() => onOpenClub(row.club, row.year, row.semester)} className="text-gold-deep underline font-bold">↗</button>}</div></td>
+                    <td className="p-1"><select className="field w-24 py-1" value={row.origin ?? ""} onChange={(e) => updateSlot(idx, { origin: e.target.value as "" | "emp." | "VE" })}><option value="">Normal</option><option value="emp.">emp.</option><option value="VE">VE</option></select></td>
+                    <td className="p-1">{row.origin === "emp." ? <div className="flex items-center gap-1"><select className="field w-36 py-1" value={row.parentClub ?? ""} onChange={(e) => updateSlot(idx, { parentClub: e.target.value })}><option value="">—</option>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select>{row.parentClub && <button type="button" title="Ir para emprestados" onClick={() => onOpenClub(row.parentClub!, row.year, row.semester, "ELENCO")} className="text-primary underline font-bold">↗</button>}</div> : <span className="text-muted-foreground">—</span>}</td>
+                    <td className="p-1"><input className="field w-32 py-1" value={row.paralelo70s ?? name70s} onChange={(e) => updateSlot(idx, { paralelo70s: e.target.value })} /></td>
+                    <td className="p-1"><input className="field w-32 py-1" value={row.paralelo00s ?? name00s} onChange={(e) => updateSlot(idx, { paralelo00s: e.target.value })} /></td>
+                    <td className="p-1"><input type="number" className="field w-14 py-1 text-center" value={row.j ?? 0} onChange={(e) => updateSlot(idx, { j: Number(e.target.value) })} /></td>
+                    <td className="p-1"><input type="number" className="field w-14 py-1 text-center" value={row.g ?? 0} onChange={(e) => updateSlot(idx, { g: Number(e.target.value) })} /></td>
+                    <td className="p-1 text-center"><button type="button" title="Remover semestre" onClick={() => setCareer((p) => p.filter((_, i) => i !== idx))} className="rounded bg-destructive/15 px-2 py-1 text-destructive font-bold hover:bg-destructive/30">✕</button></td>
                   </tr>
                 ))}
               </tbody>
