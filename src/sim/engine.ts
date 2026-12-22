@@ -8,6 +8,7 @@ import { advanceStateFixtures, computeAutoSerieCReps, ensureStateLeagues, estDat
 import { advanceSerieDFixtures, buildRegionalGroups } from "./serieD";
 import { advanceForeignLeagues, advanceForeignYear, generateForeignSeason, uclChampion } from "./foreignLeagues";
 import { defaultForeignRating, foreignCountryOf } from "./foreignData";
+import { consumeHistoricalGoals, ensureHistoricalGoals } from "./historicalGoals";
 
 
 export type Comp = "PAU" | "EST" | "LIB" | "MER" | "CDB" | "SA" | "SB" | "SC" | "SD" | "MUN" | "REC";
@@ -522,6 +523,7 @@ export function generateSeason(s: State) {
   const scGroups = s.season >= 2008 ? buildRegionalGroups(scTeams(p), 4) : [0, 1, 2, 3].map((i) => shuffle(scTeams(p)).slice(i * 8, i * 8 + 8));
   addGroups(s, "SC", scGroups, Array.from({ length: 14 }, (_, i) => 28 + i));
   s.fixtures.forEach((f) => { if (f.comp === "SA" || f.comp === "SB") delete f.group; });
+  ensureHistoricalGoals(s).usedKeys = {};
   generateStateFixtures(s);
   if (s.season >= 2008) {
     generateForeignSeason(s);
@@ -637,9 +639,11 @@ export function simFixture(s: State, f: Fixture) {
   else {
     const rh = s.ratings[f.home] ?? (foreignCountryOf(f.home) ? defaultForeignRating(f.home) : 55);
     const ra = s.ratings[f.away] ?? (foreignCountryOf(f.away) ? defaultForeignRating(f.away) : 55);
-    const d = (rh - ra) / 22;
-    f.hg = poisson(1.2 * Math.exp(d * 0.6) + (f.neutral ? 0 : 0.3));
-    f.ag = poisson(1.0 * Math.exp(-d * 0.6));
+    const diff = (rh - ra) / 22;
+    const histHome = consumeHistoricalGoals(s, f, f.home, "C");
+    const histAway = consumeHistoricalGoals(s, f, f.away, "F");
+    f.hg = histHome ? histHome.goals : poisson(1.2 * Math.exp(diff * 0.6) + (f.neutral ? 0 : 0.3));
+    f.ag = histAway ? histAway.goals : poisson(1.0 * Math.exp(-diff * 0.6));
   }
   f.played = true;
   if (needsPens(s, f, f.hg, f.ag)) {
