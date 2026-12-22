@@ -20,6 +20,7 @@ export interface WorldCareerSlot {
 
 export interface WorldAthlete {
   id: string;
+  ogolId?: string;
   name70s: string;
   name00s: string;
   number: number;
@@ -31,6 +32,12 @@ export interface WorldAthlete {
   cmPosText: string;
   ogolUrl?: string;
   career: WorldCareerSlot[];
+}
+
+export function extractOgolId(url?: string): string {
+  if (!url) return "";
+  const m = url.match(/[?&]id=(\d+)/i) ?? url.match(/\/(\d{4,})(?:[/?#]|$)/);
+  return m ? m[1]! : "";
 }
 
 export interface WorldTransferRow {
@@ -166,9 +173,18 @@ export function clubSemesterRoster(s: State, club: string, year: number, semeste
   const prevYear = semester === 1 ? year - 1 : year;
   const prevSem: Semester = semester === 1 ? 2 : 1;
 
+  const slotAt = (ath: WorldAthlete, y: number, sem: Semester): WorldCareerSlot | undefined => {
+    const exact = ath.career.find((c) => c.year === y && c.semester === sem);
+    if (exact) return exact;
+    const prior = [...ath.career]
+      .filter((c) => c.year < y || (c.year === y && c.semester < sem))
+      .sort((a, b) => b.year - a.year || b.semester - a.semester)[0];
+    return prior ? { ...prior, year: y, semester: sem, origin: prior.origin === "emp." ? "emp." : "" } : undefined;
+  };
+
   for (const ath of wdb.athletes) {
-    const cur = ath.career.find((c) => c.year === year && c.semester === semester);
-    const prev = ath.career.find((c) => c.year === prevYear && c.semester === prevSem);
+    const cur = slotAt(ath, year, semester);
+    const prev = slotAt(ath, prevYear, prevSem);
     const n70 = (cur?.paralelo70s ?? ath.name70s).trim();
     const n00 = (cur?.paralelo00s ?? ath.name00s).trim();
     const missingParallel = !n70 || !n00;
