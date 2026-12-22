@@ -68,11 +68,19 @@ export function ensureStateSecondDivisions(p: Participants): Record<string, stri
   const custom = (p as Participants & { stateSecondLeagues?: Record<string, string[]> }).stateSecondLeagues ?? {};
   const out: Record<string, string[]> = {};
   for (const uf of ALL_27_UFS) {
-    const topSet = new Set(uf === "SP" ? p.pau : (p.stateLeagues?.[uf] ?? STATE_LEAGUES_2000[uf] ?? []));
+    const norm = (x: string) => x.replace(/-[A-Z]{2}$/, "").trim().toLowerCase();
+    const topList = uf === "SP" ? p.pau : (p.stateLeagues?.[uf] ?? STATE_LEAGUES_2000[uf] ?? []);
+    const topSet = new Set(topList);
+    const topNorm = new Set(topList.map(norm));
     const list: string[] = [];
+    const listNorm = new Set<string>();
     const add = (t: string) => {
       const clean = t.trim();
-      if (clean && !topSet.has(clean) && !list.includes(clean) && list.length < 16) list.push(clean);
+      const k = norm(clean);
+      if (clean && !topSet.has(clean) && !topNorm.has(k) && !list.includes(clean) && !listNorm.has(k) && list.length < 16) {
+        list.push(clean);
+        listNorm.add(k);
+      }
     };
     for (const t of custom[uf] ?? []) add(t);
     for (const t of STATE_SECOND_DIVISIONS_2008[uf] ?? []) add(t);
