@@ -150,9 +150,11 @@ export function generateStateFixtures(s: State) {
     }
 
     if (uf === "RJ") {
-      const shuffled = shuffle(teams);
-      const gA = shuffled.slice(0, 6);
-      const gB = shuffled.slice(6, 12);
+      const big4 = new Set(["Flamengo", "Vasco", "Fluminense", "Botafogo-RJ"]);
+      const bigs = shuffle(teams.filter((t) => big4.has(t)));
+      const others = shuffle(teams.filter((t) => !big4.has(t)));
+      const gA = [...bigs.slice(0, 2), ...others.slice(0, 4)];
+      const gB = [...bigs.slice(2, 4), ...others.slice(4, 8)];
       roundRobin(gA).forEach((r, ri) => r.forEach(([h, a]) => s.fixtures.push({
         id: `EST|RJ_GB|${h}|${a}|${estDate(ri + 1)}`, date: estDate(ri + 1), comp: "EST", stage: "RJ_GB", group: "RJ-A", round: ri + 1, home: h, away: a,
       })));
@@ -212,11 +214,11 @@ export function stateTable(s: State, uf: string): Row[] {
 
 export function advanceStateFixtures(s: State): boolean {
   let changed = false;
-  if (s.revealed < 27 && s.stateTables) {
+    if (s.revealed < 25 && s.stateTables) {
     delete s.stateTables;
     changed = true;
   }
-  if (s.revealed >= 27 && !s.stateTables) {
+  if (s.revealed >= 25 && !s.stateTables) {
     const secondDivs = ensureStateSecondDivisions(s.participants);
     const tables: Record<string, Row[]> = {};
     for (const uf of ALL_27_UFS) {
@@ -227,6 +229,7 @@ export function advanceStateFixtures(s: State): boolean {
     s.stateTables = tables;
     changed = true;
   }
+
   const activeUfs = activeSerieAUfs(s.participants.sa);
   const has = (st: string) => s.fixtures.some((f) => f.comp === "EST" && f.stage === st);
   const done = (st: string) => { const g = s.fixtures.filter((f) => f.comp === "EST" && f.stage === st); return g.length > 0 && g.every((f) => f.played); };
