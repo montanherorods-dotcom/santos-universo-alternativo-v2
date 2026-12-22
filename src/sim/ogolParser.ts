@@ -51,13 +51,11 @@ export async function fetchOgolHtml(input: string): Promise<string> {
   const raw = input.trim();
   if (!/^https?:\/\//i.test(raw) && raw.length > 40) return raw;
 
-  const cleanUrl = raw.replace(/^https?:\/\//i, "");
-  const endpoints = [
-    `https://jina.ai{cleanUrl}`,
-    `https://allorigins.win{encodeURIComponent(raw)}`,
-    `https://corsproxy.io{encodeURIComponent(raw)}`,
-    `/api/ogol?url=${encodeURIComponent(raw)}`,
-  ];
+  const jinaUrl = ["https:/", "r.jina.ai", raw].join("/");
+  const allOriginsUrl = `https://allorigins.win{encodeURIComponent(raw)}`;
+  const corsProxyUrl = `https://corsproxy.io{encodeURIComponent(raw)}`;
+  const endpoints = [jinaUrl, allOriginsUrl, corsProxyUrl, `/api/ogol?url=${encodeURIComponent(raw)}`];
+
 
   for (const ep of endpoints) {
     try {
