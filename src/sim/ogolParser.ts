@@ -103,59 +103,80 @@ function normalizeBirthYear(rawYear: number, targetSeason: number): number {
 
 export function parseOgolClubHtml(s: State, html: string, targetYear: number, is70sEra = true): ParsedClubResult {
   const doc = new DOMParser().parseFromString(html, "text/html");
-  const titleRaw = (doc.querySelector("h1")?.textContent ?? doc.title ?? "").split("-")[0]?.trim() ?? "";
+  const titleRaw = (doc.querySelector("h1")?.textContent ?? doc.title ?? "")
+    .split("-")[0]
+    ?.replace(/\b(19\d{2}|20\d{2})\b/g, "")
+    .trim() ?? "";
   const resolved = resolveOgolClub(s, titleRaw);
   const players: ParsedClubPlayer[] = [];
   const seen = new Set<string>();
 
-  doc.querySelectorAll("table tr, .zz-tpl-row, .player, .entity").forEach((row) => {
-    const link = row.querySelector("a[href*='jogador.php'], a[href*='/jogador/']");
-    if (!link) return;
-    const name = (link.textContent ?? "").replace(/\s+/g, " ").trim();
-    if (!name || seen.has(name.toLowerCase())) return;
-    seen.add(name.toLowerCase());
+  const squadRoot =
+    doc.querySelector("#coach_players, .squad, [id*='squad'], [class*='squad']") ??
+    doc.querySelector("#page_main, main, #content") ??
+    doc.body;
 
-    const rowText = (row.textContent ?? "").replace(/\s+/g, " ");
-    const numMatch = rowText.match(/^\s*(\d{1,2})\b/);
-    const number = numMatch ? Number(numMatch[1]) : players.length + 1;
-    const yearMatch = rowText.match(/\b(19\d{2}|20\d{2})\b/);
-    const ageMatch = rowText.match(/\b(1[6-9]|[2-4]\d)\s*anos\b/i);
-    let birthYear = yearMatch ? Number(yearMatch[1]) : ageMatch ? targetYear - Number(ageMatch[1]) : targetYear - 24;
-    if (is70sEra && birthYear < 1968) birthYear += 30;
+  let currentSectorLabel = "Meia";
+  let skipCoachSection = false;
 
-    const posCell = row.querySelector("[class*='pos'], td:nth-child(3), td:nth-child(4)")?.textContent ?? rowText;
-    const cm = mapOgolPosToCm(posCell);
-    const flagImg = row.querySelector("img[title], img[alt]");
-    const country = flagImg?.getAttribute("title") || flagImg?.getAttribute("alt") || "Brasil";
-    const isLoaned = /empr[ée]stimo|\(emp/i.test(rowText);
-    const href = link.getAttribute("href") ?? "";
-    const ogolUrl = href.startsWith("http") ? href : href ? `https://ogol.com.br${href.startsWith("/") ? "" : "/"}${href}` : undefined;
-
-    players.push({
-      number, name, birthYear, country,
-      cmLines: cm.lines, cmSides: cm.sides, cmPosText: cm.text, isLoaned,
-      ...(ogolUrl ? { ogolUrl } : {}),
-    });
-  });
-
-  if (players.length === 0) {
-    const mdLines = html.split(/\r?\n/);
-    for (const line of mdLines) {
-      const linkM = line.match(/\[([^\]]{2,45})\]\((https?:\/\/[^\s)]*ogol\.com\.br\/jogador\/[^\s)]+)\)/i);
-      if (!linkM) continue;
-      const name = linkM[1]!.replace(/\s+/g, " ").trim();
-      if (!name || seen.has(name.toLowerCase())) continue;
-      seen.add(name.toLowerCase());
-      const numM = line.match(/^\s*\|?\s*(\d{1,2})\b/);
-      const number = numM ? Number(numM[1]) : players.length + 1;
-      const ageM = line.match(/\b(1[6-9]|[2-4]\d)\s*anos\b/i);
-      const yrM = line.match(/\b(19\d{2}|20\d{2})\b/);
-      let birthYear = yrM ? Number(yrM[1]) : ageM ? targetYear - Number(ageM[1]) : targetYear - 24;
-      if (is70sEra && birthYear < 1968) birthYear += 30;
-      const cm = mapOgolPosToCm(line);
-      const isLoaned = /empr[ée]stimo|\(emp/i.test(line);
-      players.push({ number, name, birthYear, country: "Brasil", cmLines: cm.lines, cmSides: cm.sides, cmPosText: cm.text, isLoaned, ogolUrl: linkM[2]! });
+  const walker = doc.createTreeWalker(squadRoot, NodeFilter.SHOW_ELEMENT);
+  let node = walker.nextNode() as Element | null;
+  while (node) {
+    const tag = node.tagName;
+    if (/^(H1|H2|H3|H4|H5|TH|CAPTION|DT)$/.test(tag) || /subtitle|header|title|group/i.test(node.className?.toString?.() ?? "")) {
+      const txt = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (/treinador|comiss[ãa]o|t[ée]cnico|staff/i.test(txt) && txt.length < 40) {
+        skipCoachSection = true;
+      } else if (/goleiro|guarda-redes/i.test(txt) && txt.length < 40) {
+        currentSectorLabel = "Goleiro";
+        skipCoachSection = false;
+      } else if (/defensor|defesa|zagueiro|lateral/i.test(txt) && txt.length < 40) {
+        currentSectorLabel = "Defensor";
+        skipCoachSection = false;
+      } else if (/m[ée]dio|meia|centrocampista/i.test(txt) && txt.length < 40) {
+        currentSectorLabel = "Meia";
+        skipCoachSection = false;
+      } else if (/atacante|avan[çc]ado/i.test(txt) && txt.length < 40) {
+        currentSectorLabel = "Atacante";
+        skipCoachSection = false;
+      }
     }
+
+    if (!skipCoachSection && tag === "A") {
+      const href = node.getAttribute("href") ?? "";
+      if (/jogador\.php|\/jogador\//i.test(href) && !node.closest("aside, nav, footer, .sidebar, .zz-box-info")) {
+        const name = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (name && name.length >= 2 && !/^\d+$/.test(name) && !seen.has(name.toLowerCase())) {
+          seen.add(name.toLowerCase());
+          const card = node.closest("tr, .player, .entity, .zz-tpl-row, li, dd, div") ?? node.parentElement!;
+          const cardText = (card.textContent ?? "").replace(/\s+/g, " ");
+          const numMatch = cardText.match(/(?:^|\s)(\d{1,2})(?:\s|$)/);
+          const number = numMatch ? Number(numMatch[1]) : players.length + 1;
+          const yearMatch = cardText.match(/\b(19[3-9]\d|20[0-2]\d)\b/);
+          const ageMatch = cardText.match(/\b(1[6-9]|[2-4]\d)\s*(?:anos|a\b)/i);
+          let birthYear = yearMatch
+            ? Number(yearMatch[1])
+            : ageMatch
+              ? targetYear - Number(ageMatch[1])
+              : targetYear - 24;
+          if (is70sEra && birthYear < 1968) birthYear += 30;
+
+          const specificPos = card.querySelector("[class*='pos']")?.textContent?.trim() || currentSectorLabel;
+          const cm = mapOgolPosToCm(specificPos);
+          const flagImg = card.querySelector("img[title], img[alt]");
+          const rawCountry = flagImg?.getAttribute("title") || flagImg?.getAttribute("alt") || "";
+          const country = rawCountry && !/foto|logo|escudo|botafogo|santos/i.test(rawCountry) ? rawCountry : "Brasil";
+          const isLoaned = /empr[ée]stimo|\(emp/i.test(cardText);
+          const ogolUrl = href.startsWith("http") ? href : `https://www.ogol.com.br${href.startsWith("/") ? "" : "/"}${href}`;
+
+          players.push({
+            number, name, birthYear, country,
+            cmLines: cm.lines, cmSides: cm.sides, cmPosText: cm.text, isLoaned, ogolUrl,
+          });
+        }
+      }
+    }
+    node = walker.nextNode() as Element | null;
   }
 
   return { rawClubName: titleRaw, matchedClub: resolved.club, unmatchedClub: resolved.unmatched, players };
