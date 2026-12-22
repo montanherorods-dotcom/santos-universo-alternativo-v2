@@ -152,6 +152,16 @@ export const REGIONAL_UF_ORDER: string[] = [
 ];
 
 export const NAME_MIGRATIONS: Record<string, string> = {
+  "Linhares": "Linhares-ES",
+  "Trem": "Trem-AP",
+  "Luverdense": "Luverdense-MT",
+  "Galvez": "Galvez-AC",
+  "Guará": "Guará-DF",
+  "Coruripe": "Coruripe-AL",
+  "Princesa do Solimões": "Princesa do Solimões-AM",
+  "Lagartense": "Lagartense-SE",
+  "4 de Julho": "4 de Julho-PI",
+  "São José-PA": "São José-RS",
   "América MG": "América-MG", "Confiança SE": "Confiança-SE", "Confiança": "Confiança-SE",
   "Moto Club MA": "Moto Club-MA", "Moto Club": "Moto Club-MA", "Luziânia DF": "Luziânia-DF",
   "Luziânia": "Luziânia-DF", "Itabaiana": "Itabaiana-SE", "Juazeiro": "Juazeiro-BA",
@@ -247,9 +257,17 @@ STATE_REPS_2000.forEach((r) => (TEAM_UF_MAP[r.team] = r.uf));
 Object.entries(STATE_LEAGUES_2000).forEach(([uf, list]) => list.forEach((t) => (TEAM_UF_MAP[t] = uf)));
 Object.entries(STATE_SECOND_DIVISIONS_2008).forEach(([uf, list]) => list.forEach((t) => { if (!TEAM_UF_MAP[t]) TEAM_UF_MAP[t] = uf; }));
 
+const EXTRA_STATE_LOOKUP: Record<string, string> = {};
+for (const [uf, list] of Object.entries(STATE_LEAGUES_2000)) {
+  for (const club of list) {
+    EXTRA_STATE_LOOKUP[club] = uf;
+    EXTRA_STATE_LOOKUP[club.replace(/-[A-Z]{2}$/, "")] = uf;
+  }
+}
+
 export function stateOf(team: string): string {
-  if (TEAM_UF_MAP[team]) return TEAM_UF_MAP[team]!;
-  const m = /-([A-Z]{2})$/.exec(team.trim());
-  if (m && STATE_NAMES[m[1]!]) return m[1]!;
-  return "SP";
+  const m = team.match(/-([A-Z]{2})(?:\s|$)/);
+  if (m && STATE_MAP[m[1]!]) return m[1]!;
+  const clean = team.replace(/-[A-Z]{2}$/, "");
+  return STATE_BY_CLUB[team] ?? STATE_BY_CLUB[clean] ?? EXTRA_STATE_LOOKUP[team] ?? EXTRA_STATE_LOOKUP[clean] ?? "";
 }
