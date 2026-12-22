@@ -47,13 +47,34 @@ export interface ParsedAthleteResult {
   unmatchedClubs: string[];
 }
 
-export async function fetchOgolHtml(url: string): Promise<string> {
-  const res = await fetch(`/api/ogol?url=${encodeURIComponent(url.trim())}`);
-  const data = (await res.json()) as { ok: boolean; html?: string; error?: string };
-  if (!data.ok || !data.html) {
-    throw new Error(data.error || "Não foi possível ler o link do Ogol.");
+export async function fetchOgolHtml(input: string): Promise<string> {
+  const raw = input.trim();
+  // Se o usuário colou o conteúdo/HTML copiado direto da página do Ogol (Ctrl+A / Ctrl+C), processa na hora
+  if (!/^https?:\/\//i.test(raw) && raw.length > 40) {
+    return raw;
   }
-  return data.html;
+  const endpoints = [
+    `/api/ogol?url=${encodeURIComponent(raw)}`,
+    `https://allorigins.win{encodeURIComponent(raw)}`,
+    `https://corsproxy.io{encodeURIComponent(raw)}`,
+  ];
+  for (const ep of endpoints) {
+    try {
+      const res = await fetch(ep);
+      if (!res.ok) continue;
+      const text = await res.text();
+      if (text.trim().startsWith("{")) {
+        const json = JSON.parse(text) as { ok?: boolean; html?: string; contents?: string };
+        const body = json.html ?? json.contents ?? "";
+        if (body.length > 200 && !/Just a moment|cf-browser-verification/i.test(body)) return body;
+      } else if (text.length > 200 && !/Just a moment|cf-browser-verification/i.test(text)) {
+        return text;
+      }
+    } catch {
+      // tenta próximo endpoint
+    }
+  }
+  throw new Error("O Ogol bloqueou a leitura automática da URL. Dica: abra o link no navegador, aperte Ctrl+A e Ctrl+C, e cole o texto aqui no mesmo campo!");
 }
 
 function mapOgolPosToCm(raw: string): { lines: CmLine[]; sides: CmSide[]; text: string } {
