@@ -137,6 +137,9 @@ function addEuroGroups(s: State, comp: string, groups: string[][]) {
 export function generateForeignSeason(s: State) {
   const fw = ensureForeignWorld(s);
   for (const spec of ALL_FOREIGN_LEAGUES) {
+    for (const club of [...spec.divA, ...spec.divB]) {
+      if (s.ratings[club] == null) s.ratings[club] = defaultForeignRating(club);
+    }
     const st = fw.leagues[spec.code]!;
     delete st.tableA; delete st.tableB; delete st.leagueChamp; delete st.leagueVice; delete st.cupChamp; delete st.recopaChamp;
     if (spec.detailed) {
@@ -190,6 +193,22 @@ export function advanceForeignLeagues(s: State): boolean {
   let changed = false;
   const fw = ensureForeignWorld(s);
   if (!s.fixtures.some((f) => (f.comp as string) === "FL_ARG")) { generateForeignSeason(s); changed = true; }
+  const isForeignComp = (c: string) => c.startsWith("FL_") || c.startsWith("FC_") || c.startsWith("FR_") || c === "UCL" || c === "UEFA" || c === "ITOTO";
+  const poisson = (l: number) => { const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= Math.random(); } while (p > L); return k - 1; };
+  for (const f of s.fixtures) {
+    if (isForeignComp(f.comp as string) && f.date <= s.revealed && !f.played && !f.skipped) {
+      const rh = getRating(s, f.home), ra = getRating(s, f.away), diff = (rh - ra) / 22;
+      f.hg = poisson(1.2 * Math.exp(diff * 0.6) + (f.neutral ? 0 : 0.3));
+      f.ag = poisson(1.0 * Math.exp(-diff * 0.6));
+      f.played = true;
+      if (f.tie && f.leg !== 1 && f.hg === f.ag) {
+        let ph = 0, pa = 0;
+        while (ph === pa) { ph = 2 + Math.floor(Math.random() * 4); pa = 2 + Math.floor(Math.random() * 4); }
+        f.ph = ph; f.pa = pa;
+      }
+      changed = true;
+    }
+  }
   const has = (c: string, st: string) => s.fixtures.some((f) => (f.comp as string) === c && f.stage === st);
   const done = (c: string, st: string) => { const g = s.fixtures.filter((f) => (f.comp as string) === c && f.stage === st); return g.length > 0 && g.every((f) => f.played); };
   const tiesDone = (c: string, st: string) => { const t = tiesOf(s.fixtures, c as Fixture["comp"], st); return t.length > 0 && t.every((x) => tieWinner(x) !== null); };
