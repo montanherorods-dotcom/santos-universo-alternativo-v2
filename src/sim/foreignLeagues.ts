@@ -189,8 +189,7 @@ export function uclChampion(s: State): string | null {
   return f ? tieWinner(f) : null;
 }
 export function advanceForeignLeagues(s: State): boolean {
-  if (s.season < 2008) return false;
-  let changed = false;
+if (s.season < 2000) return false;  let changed = false;
   const fw = ensureForeignWorld(s);
   for (const spec of ALL_FOREIGN_LEAGUES) {
     for (const club of [...spec.divA, ...spec.divB]) s.ratings[club] = defaultForeignRating(club);
