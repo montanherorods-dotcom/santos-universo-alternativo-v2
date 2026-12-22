@@ -78,6 +78,9 @@ export function ensureStateSecondDivisions(p: Participants): Record<string, stri
     for (const t of STATE_SECOND_DIVISIONS_2008[uf] ?? []) add(t);
     for (const t of STATE_LEAGUES_2000[uf] ?? []) add(t);
     for (const t of STATE_PROMO_POOLS[uf] ?? []) add(t);
+    if (uf === "MG") {
+      for (const t of ["Poços de Caldas-MG", "Passense-MG", "Patrocinense-MG"]) add(t);
+    }
     out[uf] = list;
   }
   return out;
