@@ -26,8 +26,13 @@ export function generateSerieDFixtures(s: State) {
   const nextSA = s.participants.sa;
   const nextSB = s.participants.sb;
   const nextSC = [...s.participants.scReleg, ...s.participants.scReps.map((r) => r.team)];
-  const customSD = (s.participants as typeof s.participants & { sd?: string[] }).sd;
-  const teams = customSD && customSD.length === 128 ? customSD : computeSerieDTeams(s, nextSA, nextSB, nextSC);
+  const blocked = new Set([...nextSA, ...nextSB, ...nextSC]);
+  let teams = computeSerieDTeams(s, nextSA, nextSB, nextSC).filter((t) => !blocked.has(t));
+  if (teams.length < 128) {
+    const fallbackPool = Object.values(s.participants.stateLeagues ?? {}).flat().filter((t) => !blocked.has(t) && !teams.includes(t));
+    teams = [...teams, ...fallbackPool];
+  }
+  teams = teams.slice(0, 128);
   (s.participants as typeof s.participants & { sd?: string[] }).sd = teams;
   if (teams.length < 16) return;
 
