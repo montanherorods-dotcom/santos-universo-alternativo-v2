@@ -267,7 +267,7 @@ for (const [uf, list] of Object.entries(STATE_LEAGUES_2000)) {
 
 export function stateOf(team: string): string {
   const m = team.match(/-([A-Z]{2})(?:\s|$)/);
-  if (m && STATE_MAP[m[1]!]) return m[1]!;
+  if (m && STATE_LEAGUES_2000[m[1]!]) return m[1]!;
   const clean = team.replace(/-[A-Z]{2}$/, "");
   return EXTRA_STATE_LOOKUP[team] ?? EXTRA_STATE_LOOKUP[clean] ?? "";
 }
