@@ -257,17 +257,44 @@ STATE_REPS_2000.forEach((r) => (TEAM_UF_MAP[r.team] = r.uf));
 Object.entries(STATE_LEAGUES_2000).forEach(([uf, list]) => list.forEach((t) => (TEAM_UF_MAP[t] = uf)));
 Object.entries(STATE_SECOND_DIVISIONS_2008).forEach(([uf, list]) => list.forEach((t) => { if (!TEAM_UF_MAP[t]) TEAM_UF_MAP[t] = uf; }));
 
-const EXTRA_STATE_LOOKUP: Record<string, string> = {};
+const EXPLICIT_CLUB_UF: Record<string, string> = {
+  "Santos": "SP", "Palmeiras": "SP", "Corinthians": "SP", "São Paulo": "SP", "Portuguesa": "SP",
+  "Guarani": "SP", "Ponte Preta": "SP", "São Caetano": "SP", "Paulista": "SP", "Santo André": "SP",
+  "Bragantino": "SP", "Ituano": "SP", "Marília": "SP", "Noroeste": "SP", "Mirassol": "SP",
+  "Guaratinguetá": "SP", "São Bento": "SP", "Juventus": "SP", "América-SP": "SP", "Botafogo-SP": "SP",
+  "União São João": "SP", "União Barbarense": "SP", "Inter de Limeira": "SP", "Rio Claro": "SP",
+  "Rio Preto": "SP", "Sertãozinho": "SP", "Grêmio Barueri": "SP", "Oeste": "SP", "XV de Piracicaba": "SP",
+  "XV de Jaú": "SP", "Taubaté": "SP", "Ferroviária": "SP", "Comercial-SP": "SP", "Nacional-SP": "SP",
+  "Flamengo": "RJ", "Vasco": "RJ", "Fluminense": "RJ", "Botafogo": "RJ", "Bangu": "RJ",
+  "America": "RJ", "Americano": "RJ", "Madureira": "RJ", "Olaria": "RJ", "Volta Redonda": "RJ",
+  "Cabofriense": "RJ", "Friburguense": "RJ", "Goytacaz": "RJ", "Boavista": "RJ", "Duque de Caxias": "RJ",
+  "Macaé": "RJ", "Nova Iguaçu": "RJ", "Resende": "RJ", "Bonsucesso": "RJ", "São Cristóvão": "RJ",
+  "Cruzeiro": "MG", "Atlético-MG": "MG", "América-MG": "MG", "Ipatinga": "MG", "Villa Nova": "MG",
+  "Caldense": "MG", "Tupi": "MG", "Uberlândia": "MG", "Uberaba": "MG", "URT": "MG", "Tombense": "MG",
+  "Internacional": "RS", "Grêmio": "RS", "Juventude": "RS", "Caxias": "RS", "Brasil de Pelotas": "RS",
+  "Novo Hamburgo": "RS", "Pelotas": "RS", "São José-RS": "RS", "15 de Novembro": "RS", "Ulbra-RS": "RS",
+  "Coritiba": "PR", "Atlético-PR": "PR", "Paraná": "PR", "Londrina": "PR", "Iraty": "PR", "Malutrom": "PR", "Cianorte": "PR",
+  "Figueirense": "SC", "Avaí": "SC", "Criciúma": "SC", "Joinville": "SC", "Chapecoense": "SC", "Brusque": "SC", "Marcílio Dias": "SC",
+  "Bahia": "BA", "Vitória": "BA", "Fluminense de Feira": "BA", "Camaçari": "BA", "Vitória da Conquista": "BA",
+  "Sport": "PE", "Náutico": "PE", "Santa Cruz": "PE", "Central": "PE", "Salgueiro": "PE",
+  "Ceará": "CE", "Fortaleza": "CE", "Ferroviário": "CE", "Icasa": "CE",
+  "Goiás": "GO", "Vila Nova": "GO", "Atlético-GO": "GO", "Anapolina": "GO", "CRAC": "GO",
+  "Remo": "PA", "Paysandu": "PA", "Tuna Luso": "PA", "Águia de Marabá": "PA", "Castanhal": "PA",
+  "CRB": "AL", "CSA": "AL", "ASA": "AL", "ABC": "RN", "América-RN": "RN", "Botafogo-PB": "PB", "Treze": "PB", "Campinense": "PB",
+  "Confiança": "SE", "Sergipe": "SE", "Sampaio Corrêa": "MA", "Moto Club": "MA", "River-PI": "PI", "Flamengo-PI": "PI",
+  "Gama": "DF", "Brasiliense": "DF", "Ceilândia": "DF", "Cuiabá": "MT", "Mixto": "MT", "Operário-MS": "MS", "CENE": "MS",
+};
+
+const EXTRA_STATE_LOOKUP: Record<string, string> = { ...EXPLICIT_CLUB_UF };
 for (const [uf, list] of Object.entries(STATE_LEAGUES_2000)) {
   for (const club of list) {
-    EXTRA_STATE_LOOKUP[club] = uf;
-    EXTRA_STATE_LOOKUP[club.replace(/-[A-Z]{2}$/, "")] = uf;
+    if (!EXTRA_STATE_LOOKUP[club]) EXTRA_STATE_LOOKUP[club] = uf;
   }
 }
 
 export function stateOf(team: string): string {
+  if (EXPLICIT_CLUB_UF[team]) return EXPLICIT_CLUB_UF[team]!;
   const m = team.match(/-([A-Z]{2})(?:\s|$)/);
   if (m && STATE_LEAGUES_2000[m[1]!]) return m[1]!;
-  const clean = team.replace(/-[A-Z]{2}$/, "");
-  return EXTRA_STATE_LOOKUP[team] ?? EXTRA_STATE_LOOKUP[clean] ?? "";
+  return EXTRA_STATE_LOOKUP[team] ?? "";
 }
