@@ -35,11 +35,14 @@ export function WorldNavProvider({ children }: { children: ReactNode }) {
 
   const handleGlobalClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
-    if (target.closest("button, input, select, a, textarea, [role='dialog']")) return;
-    const text = (target.textContent ?? "").trim();
+    if (target.closest("input, select, a, textarea, [role='dialog']")) return;
+    const btn = target.closest("button");
+    const rawText = (btn ? target.textContent : target.textContent) ?? "";
+    const text = rawText.replace(/^\d+º\s*/, "").trim();
     if (!text || text.length < 3 || text.length > 36) return;
     const clubs = allKnownClubs(s);
     if (clubs.includes(text)) {
+      if (btn) e.stopPropagation();
       openClub(text);
     }
   };
