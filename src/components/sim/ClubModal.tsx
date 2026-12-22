@@ -266,8 +266,20 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
                 <button onClick={() => onOpenAthlete(crypto.randomUUID(), year, semester)} className="btn py-1 text-xs">+ Novo Atleta Manual</button>
               </div>
               <div className="flex flex-wrap gap-2">
-                <input className="field flex-1" placeholder="Cole o link da página do clube no Ogol (https://ogol.com.br...)" value={ogolClubUrl} onChange={(e) => setOgolClubUrl(e.target.value)} />
+                <input className="field flex-1" placeholder="Cole o link do Ogol ou use o botão Favorito 'Enviar p/ Simulador'" value={ogolClubUrl} onChange={(e) => setOgolClubUrl(e.target.value)} />
                 <button onClick={handleImportClubOgol} disabled={loadingOgol} className="btn btn-gold text-xs">{loadingOgol ? "Lendo Ogol…" : "Importar Elenco"}</button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const clip = await navigator.clipboard.readText();
+                      if (clip) { setOgolClubUrl(clip); }
+                    } catch { setOgolMsg("Clique no campo e aperte Ctrl+V."); }
+                  }}
+                  className="btn text-xs"
+                >
+                  Ler Aba Ogol
+                </button>
               </div>
               {ogolMsg && <p className="font-semibold text-primary">{ogolMsg}</p>}
               {unmatchedClub && <p className="font-semibold text-amber-300">⚠ Nome no Ogol "{unmatchedClub}" vinculado a "{club}". Salve no De-Para se desejar.</p>}
