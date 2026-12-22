@@ -248,23 +248,43 @@ export function foreignCountryOf(team: string): string | null {
 const t2 = (a: number, b: number): [number, number] => [a, b];
 /** Forças base calibradas por país e divisão (2007/2008). */
 const COUNTRY_TIER_RATING: Record<string, [number, number]> = {
-  ESP: t2(88, 69), ITA: t2(88, 70), ENG: t2(89, 71), GER: t2(85, 68), FRA: t2(83, 66),
-  POR: t2(81, 61), NED: t2(80, 60), ARG: t2(84, 65), RUS: t2(78, 58), GRE: t2(76, 56),
-  TUR: t2(77, 57), UKR: t2(77, 56), SCO: t2(75, 54), BEL: t2(74, 55), CZE: t2(73, 54),
-  ROU: t2(73, 54), SUI: t2(72, 54), COL: t2(75, 56), CHI: t2(75, 55), URU: t2(74, 54),
-  PAR: t2(73, 53), ECU: t2(74, 53), PER: t2(69, 51), JPN: t2(72, 55), KOR: t2(71, 53),
-  BUL: t2(69, 50), NOR: t2(70, 52), AUT: t2(70, 52), SRB: t2(71, 51), POL: t2(69, 51),
-  DEN: t2(70, 52), ISR: t2(68, 50), HUN: t2(66, 48), BOL: t2(66, 48), VEN: t2(65, 47),
+  ESP: t2(90, 68), ITA: t2(90, 69), ENG: t2(91, 70), GER: t2(87, 67), FRA: t2(84, 65),
+  POR: t2(84, 60), NED: t2(83, 59), ARG: t2(85, 65), RUS: t2(79, 58), GRE: t2(77, 55),
+  TUR: t2(78, 56), UKR: t2(78, 55), SCO: t2(77, 53), BEL: t2(75, 54), CZE: t2(74, 53),
+  ROU: t2(74, 53), SUI: t2(73, 53), COL: t2(76, 56), CHI: t2(76, 55), URU: t2(75, 54),
+  PAR: t2(74, 53), ECU: t2(75, 53), PER: t2(70, 50), JPN: t2(73, 55), KOR: t2(72, 53),
+  BUL: t2(70, 50), NOR: t2(71, 51), AUT: t2(71, 51), SRB: t2(72, 51), POL: t2(70, 50),
+  DEN: t2(71, 51), ISR: t2(69, 49), HUN: t2(67, 48), BOL: t2(67, 48), VEN: t2(66, 47),
+};
+
+/** Ajustes individuais para clubes de camisa/elenco acima da posição na lista de 2007. */
+export const FOREIGN_CLUB_OVERRIDES: Record<string, number> = {
+  // Itália
+  "Internazionale": 91, "Milan": 90, "Roma": 89, "Juventus": 86, "Fiorentina": 83, "Lazio": 81, "Udinese": 80, "Sampdoria": 79, "Napoli": 78, "Palermo": 78, "Livorno": 71,
+  // Inglaterra
+  "Manchester United": 92, "Chelsea": 91, "Liverpool": 90, "Arsenal": 89, "Tottenham": 83, "Everton": 82, "Manchester City": 80, "Newcastle": 79, "Aston Villa": 79, "West Ham": 77, "Blackburn": 76,
+  // Espanha
+  "Real Madrid": 91, "Barcelona": 91, "Sevilla": 86, "Valencia": 85, "Villarreal": 85, "Atlético de Madrid": 84, "Deportivo La Coruña": 79, "Espanyol": 78, "Athletic Bilbao": 78,
+  // Alemanha
+  "Bayern de Munique": 89, "Werder Bremen": 84, "Schalke 04": 84, "Hamburgo": 82, "Stuttgart": 82, "Bayer Leverkusen": 82, "Borussia Dortmund": 80, "Wolfsburg": 79, "Eintracht Frankfurt": 74,
+  // França
+  "Lyon": 86, "Olympique de Marseille": 82, "Bordeaux": 82, "Lille": 79, "Monaco": 78, "Paris Saint-Germain": 77, "Rennes": 78, "Saint-Étienne": 77, "Lens": 76,
+  // Portugal & Holanda
+  "Porto": 85, "Benfica": 83, "Sporting": 83, "Braga": 77, "Vitória de Guimarães": 75,
+  "PSV": 84, "Ajax": 83, "AZ Alkmaar": 80, "Feyenoord": 80, "Twente": 79, "Heerenveen": 77,
+  // Argentina
+  "Boca Juniors": 86, "River Plate": 84, "Estudiantes": 83, "San Lorenzo": 82, "Vélez Sarsfield": 81, "Independiente": 80, "Racing": 79, "Lanús": 80,
 };
 
 export function defaultForeignRating(team: string): number {
+  if (FOREIGN_CLUB_OVERRIDES[team] != null) return FOREIGN_CLUB_OVERRIDES[team]!;
   const code = foreignCountryOf(team);
   if (!code) return 65;
   const spec = FOREIGN_LEAGUE_MAP[code]!;
   const [topA, topB] = COUNTRY_TIER_RATING[code] ?? t2(68, 50);
   const idxA = spec.divA.indexOf(team);
-  if (idxA >= 0) return Math.max(45, Math.round(topA - idxA * 0.75));
+  if (idxA >= 0) return Math.max(58, Math.round(topA - idxA * 1.15));
   const idxB = spec.divB.indexOf(team);
-  if (idxB >= 0) return Math.max(40, Math.round(topB - idxB * 0.6));
+  if (idxB >= 0) return Math.max(48, Math.round(topB - idxB * 0.75));
   return topA;
 }
