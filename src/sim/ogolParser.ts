@@ -196,8 +196,11 @@ export function parseOgolAthleteHtml(s: State, html: string, targetYear: number,
 
   const posMatch = bodyText.match(/(?:Posi[çc][ãa]o)[^\w]{0,15}([A-Za-zÀ-ÿ\s/()-]{3,40})/i);
   const cm = mapOgolPosToCm(posMatch?.[1] ?? "Meia");
-  const natMatch = bodyText.match(/(?:Nacionalidade|Pa[íi]s de nascimento)[^\w]{0,15}([A-Za-zÀ-ÿ\s]{3,30})/i);
-  const country = natMatch?.[1]?.trim() || "Brasil";
+  const natMatch = bodyText.match(/(?:Nacionalidade|Pa[íi]s de nascimento)[^\wÀ-ÿ]{0,15}([A-Za-zÀ-ÿ\s]{3,35})/i);
+  const country = (natMatch?.[1] ?? "Brasil")
+    .split(/Pa[íi]s de|Nacionalidade|Naturalidade|Posi[çc][ãa]o|Altura|Peso|P[ée] preferido/i)[0]!
+    .replace(/\s+/g, " ")
+    .trim() || "Brasil";
 
   const rawRows: ParsedCareerRow[] = [];
   const unmatchedSet = new Set<string>();
@@ -264,14 +267,16 @@ export function parseOgolAthleteHtml(s: State, html: string, targetYear: number,
   return {
     name, birthYear, country,
     cmLines: cm.lines, cmSides: cm.sides, cmPosText: cm.text,
-    career: [...bySem.values()].sort((a, b) => b.year - a.year || b.semester - a.semester),
+    career: [...bySem.values()]
+      .filter((r) => r.year >= 2000)
+      .sort((a, b) => b.year - a.year || b.semester - a.semester),
     unmatchedClubs: [...unmatchedSet],
   };
 }
 
 export function careerRowsToWorldSlots(rows: ParsedCareerRow[], name70s: string, name00s: string): WorldCareerSlot[] {
   return rows
-    .filter((r) => Boolean(r.matchedClub))
+    .filter((r) => Boolean(r.matchedClub) && r.year >= 2000)
     .map((r) => ({
       year: r.year,
       semester: r.semester,
@@ -280,8 +285,8 @@ export function careerRowsToWorldSlots(rows: ParsedCareerRow[], name70s: string,
       paralelo00s: name00s,
       origin: r.isLoan ? "emp." : "",
       ...(r.isLoan && r.matchedParentClub ? { parentClub: r.matchedParentClub } : {}),
-      j: r.j,
-      g: r.g,
+      j: 0,
+      g: 0,
     }));
 }
 
