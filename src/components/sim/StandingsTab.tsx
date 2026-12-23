@@ -117,6 +117,7 @@ export function StandingsTab() {
   const hasStateGames = view.fixtures.some((f) => f.comp === "EST");
   const estChamp = c === "EST" ? stateChampion(view, uf) : null;
   const customA2 = (view.participants as typeof view.participants & { stateSecondLeagues?: Record<string, string[]> }).stateSecondLeagues;
+  const customA2 = (view.participants as typeof view.participants & { stateSecondLeagues?: Record<string, string[]> }).stateSecondLeagues;
   const secondDivs = ensureStateSecondDivisions(view.participants);
   const a2RowsFor = (code: string): Row[] => {
     const officialList = customA2?.[code]?.length === 16 ? customA2[code]! : (secondDivs[code] ?? []);
@@ -265,7 +266,7 @@ export function StandingsTab() {
           {Object.keys(scSecondGroups).length === 0 && <p className="text-sm text-muted-foreground">2ª Fase · Grupos a definir.</p>}
         </div>
       ) : null}
-      {KO_STAGES[c]?.filter((st) => (c !== "SC" || legacySC || st !== "R16") && (c !== "CDB" || st !== "SEL" || view.season >= 2008)).map((st) => (
+      {KO_STAGES[c]?.filter((st) => (c !== "SC" || legacySC || st !== "R16") && (c !== "CDB" || st !== "SEL" || view.season >= 2000)).map((st) => (
         <section key={st} className="panel p-3">
           <h3 className="mb-2 uppercase">{st === "SEL" && c === "SD" ? "Seletiva Série D (2ºs x 3ºs · Vencedores sobem à Série C)" : st === "SEL" && c === "CDB" ? "Seletiva Copa do Brasil (Datas 53 e 54)" : STAGE_NAMES[st]}</h3>
           <TieList ties={tiesOf(view.fixtures, c, st)} isShown={isShown} />
