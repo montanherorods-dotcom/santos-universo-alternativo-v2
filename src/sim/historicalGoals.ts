@@ -45,6 +45,20 @@ export function ensureHistoricalGoals(s: State): {
 }
 
 /** Importa CSV de jogos históricos (formato: Data,Semestre,Mando,Clube,Gols,x,Autores OU Id,YYYY-MM-DD,Comp,Mando,Clube,Gols,x,GolsOpp,Opp,Autores). */
+function splitCsvRow(line: string, sep: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (ch === '"') { inQuotes = !inQuotes; continue; }
+    if (ch === sep && !inQuotes) { out.push(cur.trim()); cur = ""; continue; }
+    cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
 export function parseHistoricalGoalsCsv(s: State, csvText: string): number {
   const db = ensureHistoricalGoals(s);
   const cleanText = csvText.replace(/^\uFEFF/, "");
@@ -54,10 +68,8 @@ export function parseHistoricalGoalsCsv(s: State, csvText: string): number {
 
   for (const rawLine of lines) {
     const line = rawLine.replace(/^\uFEFF/, "");
-    const parts = line.includes("\t")
-      ? line.split("\t").map((p) => p.replace(/^"|"$/g, "").trim())
-      : (line.match(/(".*?"|[^",;]+|(?<=,|;)(?=,|;)|^(?=,|;)|(?<=,|;)$)/g) ?? [])
-          .map((p) => p.replace(/^"|"$/g, "").trim());
+    const sep = line.includes("\t") ? "\t" : line.includes(";") ? ";" : ",";
+    const parts = splitCsvRow(line, sep);
     // Formato 1: 1,1º Semestre,N,Botafogo,0,x,Waltencir (ano inferido em blocos de 54 datas: 1970..1980)
     if (/^\d{1,2}$/.test(parts[0] ?? "") && /Semestre/i.test(parts[1] ?? "")) {
       const date = Number(parts[0]);
