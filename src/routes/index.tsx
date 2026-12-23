@@ -69,14 +69,14 @@ function App() {
       if (text.includes("\uFFFD")) {
         text = new TextDecoder("iso-8859-1").decode(buf);
       }
-      const probe = structuredClone(s);
-      const count = parseHistoricalGoalsCsv(probe, text);
+      const tempState = { ...s, histGoalsDb: { entries: [], usedKeys: {} } } as typeof s;
+      const count = parseHistoricalGoalsCsv(tempState, text);
       if (count > 0) {
         update((d) => { parseHistoricalGoalsCsv(d, text); });
       }
       alert(`${count} partidas históricas (70s → 00s) carregadas com sucesso!`);
-    } catch {
-      alert("Erro ao ler o arquivo CSV de gols históricos.");
+    } catch (err) {
+      alert(`Erro ao ler CSV: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
   const resetTo2000 = () => {
