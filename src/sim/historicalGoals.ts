@@ -133,7 +133,9 @@ export function consumeHistoricalGoals(
 
   if (!candidates.length) return null;
 
-  const exactVenue = candidates.find(({ e }) => e.venue === requiredVenue || e.venue === "N" || f.neutral);
+  const exactVenue =
+    candidates.find(({ e }) => e.venue === requiredVenue) ??
+    candidates.find(({ e }) => e.venue === "N" || f.neutral);
   const chosen = exactVenue ?? candidates[0]!;
   db.usedKeys[chosen.key] = true;
   return { goals: chosen.e.goals, scorers: chosen.e.scorers };
