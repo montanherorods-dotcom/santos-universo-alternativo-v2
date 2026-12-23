@@ -3,7 +3,7 @@ import { playerAge, table, type Fixture, type Sector, type Semester } from "@/si
 import { fetchOgolHtml, parseOgolClubHtml, sectorFromCmLines } from "@/sim/ogolParser";
 import { useSim } from "@/sim/store";
 import {
-  clubAllFixtures, clubLocationInfo, clubSemesterRoster, clubVersusStats,
+  athleteDisplayInfo, clubAllFixtures, clubLocationInfo, clubSemesterRoster, clubVersusStats,
   ensureWorldDb, extractOgolId, persistWorldDb, sumulaForFixture, type WorldAthlete,
 } from "@/sim/worldDb";
 
@@ -28,7 +28,8 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
 
   const years = useMemo(() => {
     const set = new Set<number>([s.season, ...s.history.map((h) => h.season)]);
-    return [...set].sort((a, b) => b - a);
+    for (let y = 2000; y <= 2030; y++) set.add(y);
+    return [...set].sort((a, b) => a - b);
   }, [s.season, s.history]);
 
   const [year, setYear] = useState<number>(initialYear ?? s.season);
@@ -210,7 +211,8 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
       if (!sm) continue;
       for (const pid of sm.starters ?? []) {
         const ath = wdb.athletes.find((a) => a.id === pid);
-        const row = map.get(pid) ?? { id: pid, name: ath?.name70s || ath?.name00s || pid, j: 0, tit: 0, res: 0, g: 0, ca: 0, cv: 0 };
+        const disp = ath ? athleteDisplayInfo(ath) : { label: pid, isPending: false, isLoaned: false };
+        const row = map.get(pid) ?? { id: pid, name: disp.label, isPending: disp.isPending, j: 0, tit: 0, res: 0, g: 0, ca: 0, cv: 0 };
         row.j++; row.tit++; row.g += sm.goals?.[pid] ?? 0;
         if (sm.yellows?.includes(pid)) row.ca++;
         if (sm.reds?.includes(pid)) row.cv++;
@@ -218,7 +220,8 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
       }
       for (const pid of sm.subs ?? []) {
         const ath = wdb.athletes.find((a) => a.id === pid);
-        const row = map.get(pid) ?? { id: pid, name: ath?.name70s || ath?.name00s || pid, j: 0, tit: 0, res: 0, g: 0, ca: 0, cv: 0 };
+        const disp = ath ? athleteDisplayInfo(ath) : { label: pid, isPending: false, isLoaned: false };
+        const row = map.get(pid) ?? { id: pid, name: disp.label, isPending: disp.isPending, j: 0, tit: 0, res: 0, g: 0, ca: 0, cv: 0 };
         row.j++; row.res++; row.g += sm.goals?.[pid] ?? 0;
         if (sm.yellows?.includes(pid)) row.ca++;
         if (sm.reds?.includes(pid)) row.cv++;
@@ -375,13 +378,16 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
                 <table className="w-full text-xs">
                   <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="p-1">Atleta</th><th className="p-1">Posição</th><th className="p-1">Clube Destino</th></tr></thead>
                   <tbody>
-                    {loanedOut.map(({ athlete, slot }) => (
-                      <tr key={athlete.id} className="border-b border-border/40">
-                        <td className="p-1"><button onClick={() => onOpenAthlete(athlete.id, year, semester)} className="text-blue-400 font-bold hover:underline">{slot.paralelo70s || athlete.name70s || athlete.name00s}</button></td>
-                        <td className="p-1 font-mono">{athlete.cmPosText}</td>
-                        <td className="p-1"><button onClick={() => onOpenClub(slot.club, year, semester)} className="text-gold-deep underline">{slot.club}</button></td>
-                      </tr>
-                    ))}
+                    {loanedOut.map(({ athlete, slot }) => {
+                      const disp = athleteDisplayInfo(athlete, slot);
+                      return (
+                        <tr key={athlete.id} className="border-b border-border/40">
+                          <td className="p-1"><button onClick={() => onOpenAthlete(athlete.id, year, semester)} className={`${disp.isPending ? "text-red-500" : "text-blue-400"} font-bold hover:underline`}>{disp.label}</button></td>
+                          <td className="p-1 font-mono">{athlete.cmPosText}</td>
+                          <td className="p-1"><button onClick={() => onOpenClub(slot.club, year, semester)} className="text-gold-deep underline">{slot.club}</button></td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </section>
@@ -394,14 +400,18 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
                   <table className="w-full text-xs">
                     <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="p-1">Atleta</th><th className="p-1">Pos</th><th className="p-1">{dir === "in" ? "Origem" : "Destino"}</th><th className="p-1">Tipo</th></tr></thead>
                     <tbody>
-                      {transfers.filter((t) => t.direction === dir).map((tr, i) => (
-                        <tr key={`${tr.athleteId}-${i}`} className="border-b border-border/40">
-                          <td className="p-1"><button onClick={() => onOpenAthlete(tr.athleteId, year, semester)} className="hover:underline text-left font-semibold">{tr.name70s !== "—" ? tr.name70s : tr.name00s}</button></td>
-                          <td className="p-1 font-mono">{tr.position}</td>
-                          <td className="p-1"><button onClick={() => onOpenClub(tr.otherClub, year, semester)} className="text-primary hover:underline">{tr.otherClub}</button></td>
-                          <td className="p-1">{tr.kind}</td>
-                        </tr>
-                      ))}
+                      {transfers.filter((t) => t.direction === dir).map((tr, i) => {
+                        const isPending = !tr.name00s;
+                        const label = tr.name00s || tr.name70s;
+                        return (
+                          <tr key={`${tr.athleteId}-${i}`} className="border-b border-border/40">
+                            <td className="p-1"><button onClick={() => onOpenAthlete(tr.athleteId, year, semester)} className={`hover:underline text-left ${isPending ? "text-red-500 font-bold" : "font-semibold"}`}>{label}</button></td>
+                            <td className="p-1 font-mono">{tr.position}</td>
+                            <td className="p-1"><button onClick={() => onOpenClub(tr.otherClub, year, semester)} className="text-primary hover:underline">{tr.otherClub}</button></td>
+                            <td className="p-1">{tr.kind}</td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
