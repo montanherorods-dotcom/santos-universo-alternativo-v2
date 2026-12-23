@@ -4,7 +4,8 @@ import { fetchOgolHtml, parseOgolClubHtml, sectorFromCmLines } from "@/sim/ogolP
 import { useSim } from "@/sim/store";
 import {
   athleteDisplayInfo, clubAllFixtures, clubLocationInfo, clubSemesterRoster, clubVersusStats,
-  ensureWorldDb, extractOgolId, persistWorldDb, sumulaForFixture, type WorldAthlete,
+  ensureWorldDb, extractOgolId, persistWorldDb, rosterGroupOf, sumulaForFixture,
+  type RosterGroup, type WorldAthlete,
 } from "@/sim/worldDb";
 
 interface Props {
@@ -18,8 +19,17 @@ interface Props {
   onOpenSumula?: (fixture: Fixture) => void;
 }
 
-const SECTORS: Sector[] = ["G", "D", "M", "A"];
-const SECTOR_NAMES: Record<Sector, string> = { G: "Goleiros (G)", D: "Defensores (D)", M: "Meio-Campistas (M)", A: "Atacantes (A)" };
+const SECTORS: RosterGroup[] = ["G", "LD", "Z", "LE", "V", "MC", "M", "A"];
+const SECTOR_NAMES: Record<RosterGroup, string> = {
+  G: "Goleiros (G)",
+  LD: "Laterais-Direitos (LD)",
+  Z: "Zagueiros (Z)",
+  LE: "Laterais-Esquerdos (LE)",
+  V: "Volantes (V)",
+  MC: "Meio-Campistas Centrais (MC)",
+  M: "Meias (M)",
+  A: "Atacantes (A)",
+};
 
 export function ClubModal({ club, initialYear, initialSemester, initialTab, onClose, onOpenClub, onOpenAthlete, onOpenSumula }: Props) {
   const { s, update } = useSim();
@@ -308,7 +318,7 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
             </div>
 
             {SECTORS.map((sec) => {
-              const rows = filteredRoster.filter((r) => r.athlete.sector === sec);
+              const rows = filteredRoster.filter((r) => rosterGroupOf(r.athlete) === sec);
               if (!rows.length) return null;
               return (
                 <section key={sec} className="space-y-1">
