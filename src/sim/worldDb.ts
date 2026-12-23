@@ -112,6 +112,14 @@ export function persistWorldDb(wdb: WorldDbState) {
   } catch {}
 }
 
+export function athleteDisplayInfo(ath: WorldAthlete, slot?: WorldCareerSlot): { label: string; isPending: boolean; isLoaned: boolean } {
+  const n70 = (slot?.paralelo70s ?? ath.name70s ?? "").trim();
+  const n00 = (slot?.paralelo00s ?? ath.name00s ?? "").trim();
+  const isPending = !n00;
+  const isLoaned = slot?.origin === "emp." || Boolean(slot?.parentClub && slot.parentClub !== slot.club);
+  return { label: n00 || n70 || "—", isPending, isLoaned };
+}
+
 export function ensureWorldDb(s: State): WorldDbState {
   const ext = s as State & { worldDb?: WorldDbState };
   if (!ext.worldDb || ext.worldDb.athletes.length === 0) {
@@ -208,14 +216,14 @@ export function clubSemesterRoster(s: State, club: string, year: number, semeste
     const prev = slotAt(ath, prevYear, prevSem);
     const n70 = (cur?.paralelo70s ?? ath.name70s).trim();
     const n00 = (cur?.paralelo00s ?? ath.name00s).trim();
-    const missingParallel = !n70 || !n00;
+    const missingParallel = !n00;
 
     if (cur && cur.club === club) {
       const isLoanedIn = cur.origin === "emp." || Boolean(cur.parentClub && cur.parentClub !== club);
       roster.push({ athlete: ath, slot: cur, isLoanedIn, missingParallel });
       if (!prev || prev.club !== club) {
         transfers.push({
-          year, semester, direction: "in", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "—",
+          year, semester, direction: "in", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "",
           position: ath.cmPosText || ath.sector, otherClub: cur.parentClub || prev?.club || "Base / Livre",
           kind: cur.origin === "emp." ? "emp." : cur.origin === "VE" ? "VE" : "definitivo",
         });
@@ -225,8 +233,10 @@ export function clubSemesterRoster(s: State, club: string, year: number, semeste
       loanedOut.push({ athlete: ath, slot: cur });
     }
     if (prev && prev.club === club && (!cur || cur.club !== club)) {
+      const p70 = (prev.paralelo70s ?? ath.name70s).trim();
+      const p00 = (prev.paralelo00s ?? ath.name00s).trim();
       transfers.push({
-        year, semester, direction: "out", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "—",
+        year, semester, direction: "out", athleteId: ath.id, name70s: p70 || "—", name00s: p00 || "",
         position: ath.cmPosText || ath.sector, otherClub: cur?.club || "Sem clube / Fim contrato",
         kind: cur?.origin === "emp." ? "emp." : prev.parentClub ? "fim_emp" : "definitivo",
       });
