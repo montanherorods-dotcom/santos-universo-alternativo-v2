@@ -71,7 +71,7 @@ export function parseHistoricalGoalsCsv(s: State, csvText: string): number {
     const sep = line.includes("\t") ? "\t" : line.includes(";") ? ";" : ",";
     const parts = splitCsvRow(line, sep);
     // Formato 1: 1,1º Semestre,N,Botafogo,0,x,Waltencir (ano inferido em blocos de 54 datas: 1970..1980)
-    if (/^\d{1,2}$/.test(parts[0] ?? "") && /Semestre/i.test(parts[1] ?? "")) {
+    if (/^\d{1,2}$/.test(parts[0] ?? "") && /Sem/i.test(parts[1] ?? "")) {
       const date = Number(parts[0]);
       const semester: 1 | 2 = /2/.test(parts[1]!) ? 2 : 1;
       const venue = (parts[2]?.toUpperCase() || "N") as "C" | "F" | "N";
