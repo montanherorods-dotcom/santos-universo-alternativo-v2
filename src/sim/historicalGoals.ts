@@ -12,23 +12,22 @@ export interface HistMatchEntry {
 }
 
 /** Os 13 grandes que sempre usam resultados históricos mesmo fora da Série A. */
-export const ALWAYS_HIST_CLUBS = new Set([
-  "Vasco", "Flamengo", "Botafogo", "Fluminense",
-  "Santos", "São Paulo", "Palmeiras", "Portuguesa", "Corinthians",
-  "Grêmio", "Internacional", "Atlético Mineiro", "Cruzeiro",
-]);
+export const ALWAYS_HIST_CLUBS = new Set(
+  [
+    "Vasco", "Flamengo", "Botafogo", "Fluminense",
+    "Santos", "São Paulo", "Palmeiras", "Portuguesa", "Corinthians",
+    "Grêmio", "Internacional", "Atlético Mineiro", "Cruzeiro",
+  ].map(canonicalHistClub),
+);
 
-function normClubName(s: State, raw: string): string {
-  const clean = raw.replace(/\s+/g, " ").trim();
+function canonicalHistClub(raw: string): string {
+  const clean = raw.replace(/\s+/g, " ").replace(/-[A-Z]{2}$/, "").trim();
   const mapQuick: Record<string, string> = {
     "Atlético MG": "Atlético Mineiro", "Atlético-MG": "Atlético Mineiro",
     "Atlético PR": "Atlético Paranaense", "Atlético-PR": "Atlético Paranaense",
     "América MG": "América Mineiro", "América-MG": "América Mineiro",
-    "Botafogo-RJ": "Botafogo",
   };
-  if (mapQuick[clean]) return mapQuick[clean]!;
-  const res = resolveOgolClub(s, clean);
-  return res.club ?? clean;
+  return (mapQuick[clean] ?? clean).toLowerCase();
 }
 
 export function ensureHistoricalGoals(s: State): {
@@ -110,7 +109,8 @@ export function parseHistoricalGoalsCsv(s: State, csvText: string): number {
 
 export function shouldUseHistoricalGoals(s: State, club: string): boolean {
   if (s.season < 2000 || s.season > 2010) return false;
-  return s.participants.sa.includes(club) || ALWAYS_HIST_CLUBS.has(club);
+  const cKey = canonicalHistClub(club);
+  return s.participants.sa.some((t) => canonicalHistClub(t) === cKey) || ALWAYS_HIST_CLUBS.has(cKey);
 }
 
 /** Busca gols históricos para um clube na data do jogo (janela Data .. Data+2, priorizando mando C/F ou N). */
@@ -124,13 +124,14 @@ export function consumeHistoricalGoals(
   const db = ensureHistoricalGoals(s);
   if (!db.entries.length) return null;
 
+  const cKey = canonicalHistClub(club);
   const targetHistYear = s.season - 30;
   const minDate = f.date;
   const maxDate = Math.min(54, f.date + 2);
 
   const candidates = db.entries
-    .map((e, idx) => ({ e, idx, key: `${targetHistYear}|${club}|${idx}` }))
-    .filter(({ e, key }) => !db.usedKeys[key] && e.histYear === targetHistYear && e.club === club && e.date >= minDate && e.date <= maxDate)
+    .map((e, idx) => ({ e, idx, key: `${targetHistYear}|${cKey}|${idx}` }))
+    .filter(({ e, key }) => !db.usedKeys[key] && e.histYear === targetHistYear && canonicalHistClub(e.club) === cKey && e.date >= minDate && e.date <= maxDate)
     .sort((a, b) => a.e.date - b.e.date);
 
   if (!candidates.length) return null;
