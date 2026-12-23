@@ -68,6 +68,7 @@ export function ensureStateSecondDivisions(p: Participants): Record<string, stri
   const custom = (p as Participants & { stateSecondLeagues?: Record<string, string[]> }).stateSecondLeagues ?? {};
   const out: Record<string, string[]> = {};
   for (const uf of ALL_27_UFS) {
+    if (custom[uf]?.length === 16) { out[uf] = [...custom[uf]!]; continue; }
     const norm = (x: string) => x.replace(/-[A-Z]{2}$/, "").trim().toLowerCase();
     const topList = uf === "SP" ? p.pau : (p.stateLeagues?.[uf] ?? STATE_LEAGUES_2000[uf] ?? []);
     const topSet = new Set(topList);
@@ -149,7 +150,7 @@ export function generateStateFixtures(s: State) {
     }
 
     if (uf === "RJ") {
-      const big4 = new Set(["Flamengo", "Vasco", "Fluminense", "Botafogo-RJ"]);
+      const big4 = new Set(["Flamengo", "Vasco", "Fluminense", "Botafogo", "Botafogo-RJ"]);
       const bigs = shuffle(teams.filter((t) => big4.has(t)));
       const others = shuffle(teams.filter((t) => !big4.has(t)));
       const gA = [...bigs.slice(0, 2), ...others.slice(0, 4)];
