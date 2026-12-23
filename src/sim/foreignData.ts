@@ -265,21 +265,22 @@ const COUNTRY_TIER_RATING: Record<string, [number, number]> = {
 
 /** Ajustes individuais para clubes de camisa/elenco acima da posição na lista de 2007. */
 export const FOREIGN_CLUB_OVERRIDES: Record<string, number> = {
-  // Itália
-  "Internazionale": 91, "Milan": 90, "Roma": 89, "Juventus": 86, "Fiorentina": 83, "Lazio": 81, "Udinese": 80, "Sampdoria": 79, "Napoli": 78, "Palermo": 78, "Livorno": 71,
-  // Inglaterra
-  "Manchester United": 92, "Chelsea": 91, "Liverpool": 90, "Arsenal": 89, "Tottenham": 83, "Everton": 82, "Manchester City": 80, "Newcastle": 79, "Aston Villa": 79, "West Ham": 77, "Blackburn": 76,
-  // Espanha
-  "Real Madrid": 91, "Barcelona": 91, "Sevilla": 86, "Valencia": 85, "Villarreal": 85, "Atlético de Madrid": 84, "Deportivo La Coruña": 79, "Espanyol": 78, "Athletic Bilbao": 78,
-  // Alemanha
-  "Bayern de Munique": 89, "Werder Bremen": 84, "Schalke 04": 84, "Hamburgo": 82, "Stuttgart": 82, "Bayer Leverkusen": 82, "Borussia Dortmund": 80, "Wolfsburg": 79, "Eintracht Frankfurt": 74,
-  // França
-  "Lyon": 86, "Olympique de Marseille": 82, "Bordeaux": 82, "Lille": 79, "Monaco": 78, "Paris Saint-Germain": 77, "Rennes": 78, "Saint-Étienne": 77, "Lens": 76,
-  // Portugal & Holanda
-  "Porto": 85, "Benfica": 83, "Sporting": 83, "Braga": 77, "Vitória de Guimarães": 75,
-  "PSV": 84, "Ajax": 83, "AZ Alkmaar": 80, "Feyenoord": 80, "Twente": 79, "Heerenveen": 77,
-  // Argentina
-  "Boca Juniors": 86, "River Plate": 84, "Estudiantes": 83, "San Lorenzo": 82, "Vélez Sarsfield": 81, "Independiente": 80, "Racing": 79, "Lanús": 80,
+  // Espanha (1999/2000)
+  "Real Madrid": 92, "Barcelona": 91, "Valencia": 90, "Deportivo La Coruña": 89, "Zaragoza": 84, "Celta de Vigo": 83, "Athletic Bilbao": 81, "Espanyol": 80, "Atlético de Madrid": 80, "Sevilla": 78,
+  // Itália (1999/2000)
+  "Lazio": 91, "Juventus": 91, "Milan": 90, "Internazionale": 89, "Roma": 88, "Parma": 87, "Fiorentina": 85, "Udinese": 81, "Bologna": 79, "Livorno": 70,
+  // Inglaterra (1999/2000)
+  "Manchester United": 92, "Arsenal": 90, "Leeds United": 88, "Liverpool": 88, "Chelsea": 87, "Aston Villa": 83, "Sunderland": 82, "Tottenham": 81, "Newcastle": 80, "West Ham": 80, "Blackburn": 74,
+  // Alemanha (1999/2000)
+  "Bayern de Munique": 91, "Bayer Leverkusen": 88, "Hamburgo": 85, "1860 Munique": 83, "Kaiserslautern": 82, "Hertha Berlim": 82, "Borussia Dortmund": 81, "Werder Bremen": 81, "Schalke 04": 80, "Stuttgart": 80, "Eintracht Frankfurt": 74,
+  // França (1999/2000)
+  "Monaco": 87, "Paris Saint-Germain": 85, "Lyon": 85, "Bordeaux": 84, "Lens": 82, "Nantes": 81, "Auxerre": 80, "Olympique de Marseille": 80,
+  // Portugal & Holanda (1999/2000)
+  "Sporting": 85, "Porto": 85, "Benfica": 84, "Boavista": 80, "Braga": 76,
+  "PSV": 85, "Feyenoord": 84, "Ajax": 84, "Heerenveen": 81, "Vitesse": 80,
+  // Argentina & México (1999/2000)
+  "Boca Juniors": 88, "River Plate": 87, "San Lorenzo": 83, "Independiente": 82, "Rosario Central": 81, "Vélez Sarsfield": 81, "Racing": 79, "Estudiantes": 79,
+  "Toluca": 82, "Cruz Azul": 81, "Pachuca": 80, "América-MEX": 80, "Chivas Guadalajara": 80, "Atlas": 79, "Santos Laguna": 79, "Necaxa": 78, "Pumas UNAM": 77, "Monterrey": 76,
 };
 
 export function defaultForeignRating(team: string): number {
