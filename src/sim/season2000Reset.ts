@@ -45,8 +45,8 @@ const RATINGS_2000: Record<string, number> = {
 
 /** Retorna o estado completo e calibrado da temporada 2000, preservando atletas Ogol e Gols Históricos. */
 export function buildSeason2000State(current: State): State {
-  const preservedWorld = structuredClone(ensureWorldDb(current));
-  const preservedHist = structuredClone(ensureHistoricalGoals(current));
+  const preservedWorld = JSON.parse(JSON.stringify(ensureWorldDb(current)));
+  const preservedHist = JSON.parse(JSON.stringify(ensureHistoricalGoals(current)));
   preservedHist.usedKeys = {};
 
   const base = initialState();
