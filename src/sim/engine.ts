@@ -633,15 +633,15 @@ export function needsPens(s: State, f: Fixture, hg: number, ag: number): boolean
 
 function poisson(l: number) { const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= Math.random(); } while (p > L); return k - 1; }
 export function simFixture(s: State, f: Fixture) {
+  const histHome = consumeHistoricalGoals(s, f, f.home, "C");
+  const histAway = consumeHistoricalGoals(s, f, f.away, "F");
   const real = REAL_2000[`${f.home} x ${f.away}`];
   const dh = REAL_DIV_2000[f.home], da = REAL_DIV_2000[f.away];
-  if (real && dh && dh === da && dh !== "X") { [f.hg, f.ag] = real; }
+  if (!histHome && !histAway && real && dh && dh === da && dh !== "X") { [f.hg, f.ag] = real; }
   else {
     const rh = s.ratings[f.home] ?? (foreignCountryOf(f.home) ? defaultForeignRating(f.home) : 55);
     const ra = s.ratings[f.away] ?? (foreignCountryOf(f.away) ? defaultForeignRating(f.away) : 55);
     const diff = (rh - ra) / 22;
-    const histHome = consumeHistoricalGoals(s, f, f.home, "C");
-    const histAway = consumeHistoricalGoals(s, f, f.away, "F");
     f.hg = histHome ? histHome.goals : poisson(1.2 * Math.exp(diff * 0.6) + (f.neutral ? 0 : 0.3));
     f.ag = histAway ? histAway.goals : poisson(1.0 * Math.exp(-diff * 0.6));
   }
