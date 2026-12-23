@@ -4,7 +4,7 @@ import { fetchOgolHtml, parseOgolClubHtml, sectorFromCmLines } from "@/sim/ogolP
 import { useSim } from "@/sim/store";
 import {
   clubAllFixtures, clubLocationInfo, clubSemesterRoster, clubVersusStats,
-  ensureWorldDb, extractOgolId, sumulaForFixture, type WorldAthlete,
+  ensureWorldDb, extractOgolId, persistWorldDb, sumulaForFixture, type WorldAthlete,
 } from "@/sim/worldDb";
 
 interface Props {
@@ -117,6 +117,7 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
           if (idx >= 0) ath.career[idx] = { ...ath.career[idx]!, ...slot };
           else ath.career.push(slot);
         }
+        persistWorldDb(db);
       });
       setOgolMsg(`${parsed.players.length} atletas importados para ${club} (${year}/${semester}º sem.).`);
     } catch (e) {
@@ -320,6 +321,7 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
                           <th className="p-1 cursor-pointer" onClick={() => toggleSort("pos")}>Posição</th>
                           <th className="p-1 cursor-pointer" onClick={() => toggleSort("country")}>País</th>
                           <th className="p-1">Origem</th>
+                          <th className="p-1 text-center">Excluir</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -336,6 +338,28 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
                               <td className="p-1 font-mono">{athlete.cmPosText}</td>
                               <td className="p-1">{athlete.country}</td>
                               <td className="p-1">{slot.origin || "—"}{slot.parentClub && <> (<button onClick={() => onOpenClub(slot.parentClub!, year, semester)} className="text-primary underline">{slot.parentClub}</button>)</>}</td>
+                              <td className="p-1 text-center">
+                                <button
+                                  type="button"
+                                  title="Remover jogador deste elenco"
+                                  onClick={() => {
+                                    update((d) => {
+                                      const db = ensureWorldDb(d);
+                                      const targetAth = db.athletes.find((a) => a.id === athlete.id);
+                                      if (targetAth) {
+                                        targetAth.career = targetAth.career.filter((c) => !(c.year === year && c.semester === semester && c.club === club));
+                                        if (targetAth.career.length === 0) {
+                                          db.athletes = db.athletes.filter((a) => a.id !== athlete.id);
+                                        }
+                                        persistWorldDb(db);
+                                      }
+                                    });
+                                  }}
+                                  className="rounded bg-destructive/15 px-1.5 py-0.5 text-destructive font-bold hover:bg-destructive/30"
+                                >
+                                  ✕
+                                </button>
+                              </td>
                             </tr>
                           );
                         })}
