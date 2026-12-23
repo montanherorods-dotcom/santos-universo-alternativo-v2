@@ -102,8 +102,29 @@ export function sectorFromCmLines(lines: CmLine[]): Sector {
   return "M";
 }
 
+const WORLD_DB_KEY = "santos-sim-worlddb-v1";
+
+export function persistWorldDb(wdb: WorldDbState) {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(WORLD_DB_KEY, JSON.stringify(wdb));
+    }
+  } catch {}
+}
+
 export function ensureWorldDb(s: State): WorldDbState {
   const ext = s as State & { worldDb?: WorldDbState };
+  if (!ext.worldDb || ext.worldDb.athletes.length === 0) {
+    try {
+      const raw = typeof localStorage !== "undefined" ? localStorage.getItem(WORLD_DB_KEY) : null;
+      if (raw) {
+        const parsed = JSON.parse(raw) as WorldDbState;
+        if (parsed && Array.isArray(parsed.athletes) && parsed.athletes.length > 0) {
+          ext.worldDb = parsed;
+        }
+      }
+    } catch {}
+  }
   if (!ext.worldDb) {
     ext.worldDb = { athletes: [], ogolClubMap: {}, ogolAthleteMap: {}, globalSumulas: {} };
   }
