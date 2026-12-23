@@ -1,5 +1,4 @@
 import type { Fixture, State } from "./engine";
-import { resolveOgolClub } from "./worldDb";
 
 export interface HistMatchEntry {
   histYear: number;
@@ -11,7 +10,19 @@ export interface HistMatchEntry {
   scorers: string;
 }
 
-/** Os 13 grandes que sempre usam resultados históricos mesmo fora da Série A. */
+function canonicalHistClub(raw: string): string {
+  const clean = raw.replace(/\s+/g, " ").replace(/-[A-Z]{2}$/, "").trim();
+  const mapQuick: Record<string, string> = {
+    "Atlético MG": "Atlético Mineiro",
+    "Atlético-MG": "Atlético Mineiro",
+    "Atlético PR": "Atlético Paranaense",
+    "Atlético-PR": "Atlético Paranaense",
+    "América MG": "América Mineiro",
+    "América-MG": "América Mineiro",
+  };
+  return (mapQuick[clean] ?? clean).toLowerCase();
+}
+
 export const ALWAYS_HIST_CLUBS = new Set(
   [
     "Vasco", "Flamengo", "Botafogo", "Fluminense",
@@ -19,16 +30,6 @@ export const ALWAYS_HIST_CLUBS = new Set(
     "Grêmio", "Internacional", "Atlético Mineiro", "Cruzeiro",
   ].map(canonicalHistClub),
 );
-
-function canonicalHistClub(raw: string): string {
-  const clean = raw.replace(/\s+/g, " ").replace(/-[A-Z]{2}$/, "").trim();
-  const mapQuick: Record<string, string> = {
-    "Atlético MG": "Atlético Mineiro", "Atlético-MG": "Atlético Mineiro",
-    "Atlético PR": "Atlético Paranaense", "Atlético-PR": "Atlético Paranaense",
-    "América MG": "América Mineiro", "América-MG": "América Mineiro",
-  };
-  return (mapQuick[clean] ?? clean).toLowerCase();
-}
 
 export function ensureHistoricalGoals(s: State): {
   entries: HistMatchEntry[];
@@ -43,7 +44,6 @@ export function ensureHistoricalGoals(s: State): {
   return ext.histGoalsDb;
 }
 
-/** Importa CSV de jogos históricos (formato: Data,Semestre,Mando,Clube,Gols,x,Autores OU Id,YYYY-MM-DD,Comp,Mando,Clube,Gols,x,GolsOpp,Opp,Autores). */
 function splitCsvRow(line: string, sep: string): string[] {
   const out: string[] = [];
   let cur = "";
@@ -69,30 +69,28 @@ export function parseHistoricalGoalsCsv(s: State, csvText: string): number {
     const line = rawLine.replace(/^\uFEFF/, "");
     const sep = line.includes("\t") ? "\t" : line.includes(";") ? ";" : ",";
     const parts = splitCsvRow(line, sep);
-    // Formato 1: 1,1º Semestre,N,Botafogo,0,x,Waltencir (ano inferido em blocos de 54 datas: 1970..1980)
+
     if (/^\d{1,2}$/.test(parts[0] ?? "") && /Sem/i.test(parts[1] ?? "")) {
       const date = Number(parts[0]);
       const semester: 1 | 2 = /2/.test(parts[1]!) ? 2 : 1;
       const venue = (parts[2]?.toUpperCase() || "N") as "C" | "F" | "N";
-      const club = normClubName(s, parts[3] ?? "");
+      const club = (parts[3] ?? "").trim();
       const goals = Number(parts[4]);
       if (!club || Number.isNaN(goals)) continue;
-      const keyCount = `${club}|${date}`;
+      const keyCount = `${canonicalHistClub(club)}|${date}`;
       const blockIdx = seqDateByClubYear[keyCount] ?? 0;
       seqDateByClubYear[keyCount] = blockIdx + 1;
       const histYear = 1970 + blockIdx;
       newEntries.push({ histYear, date, semester, venue, club, goals, scorers: parts[6] ?? "" });
-    }
-    // Formato 2: 2504,1970-01-11,Torneio-MEX,F,Botafogo,0,x,0,Sel. México,Autores
-    else if (/^\d{4}-\d{2}-\d{2}$/.test(parts[1] ?? "")) {
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(parts[1] ?? "")) {
       const histYear = Number(parts[1]!.slice(0, 4));
       const month = Number(parts[1]!.slice(5, 7));
       const semester: 1 | 2 = month <= 6 ? 1 : 2;
       const venue = (parts[3]?.toUpperCase() || "N") as "C" | "F" | "N";
-      const club = normClubName(s, parts[4] ?? "");
+      const club = (parts[4] ?? "").trim();
       const goals = Number(parts[5]);
       if (!club || Number.isNaN(goals)) continue;
-      const yrClubKey = `${histYear}|${club}`;
+      const yrClubKey = `${histYear}|${canonicalHistClub(club)}`;
       const idx = (seqDateByClubYear[yrClubKey] ?? 0) + 1;
       seqDateByClubYear[yrClubKey] = idx;
       const date = Math.min(54, idx);
@@ -113,7 +111,6 @@ export function shouldUseHistoricalGoals(s: State, club: string): boolean {
   return s.participants.sa.some((t) => canonicalHistClub(t) === cKey) || ALWAYS_HIST_CLUBS.has(cKey);
 }
 
-/** Busca gols históricos para um clube na data do jogo (janela Data .. Data+2, priorizando mando C/F ou N). */
 export function consumeHistoricalGoals(
   s: State,
   f: Fixture,
@@ -136,9 +133,7 @@ export function consumeHistoricalGoals(
 
   if (!candidates.length) return null;
 
-  // 1) Mando exato (C ou F) ou Neutro (N) na janela Data .. Data+2
   const exactVenue = candidates.find(({ e }) => e.venue === requiredVenue || e.venue === "N" || f.neutral);
-  // 2) Fallback: se não houver mando exato na janela Data .. Data+2, usa o 1º jogo disponível na janela
   const chosen = exactVenue ?? candidates[0]!;
   db.usedKeys[chosen.key] = true;
   return { goals: chosen.e.goals, scorers: chosen.e.scorers };
