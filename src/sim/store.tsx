@@ -2,6 +2,8 @@ import type React from "react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { NAME_MIGRATIONS } from "./data";
 import { advance, initialState, normalizeState, simulateRound, type State } from "./engine";
+import { ensureHistoricalGoals } from "./historicalGoals";
+import { ensureWorldDb } from "./worldDb";
 
 const KEY = "santos-sim-2000-v1";
 interface Ctx { s: State; update: (fn: (d: State) => State | void) => void; replace: (s: State) => void }
@@ -18,6 +20,8 @@ function cleanLegacyNames(data: unknown): unknown {
 
 function safeSync(raw: unknown): State {
   const st = normalizeState(cleanLegacyNames(raw) as State);
+  ensureWorldDb(st);
+  ensureHistoricalGoals(st);
   try {
     if (st.started) {
       advance(st);
