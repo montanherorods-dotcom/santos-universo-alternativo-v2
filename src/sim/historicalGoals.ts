@@ -47,14 +47,17 @@ export function ensureHistoricalGoals(s: State): {
 /** Importa CSV de jogos históricos (formato: Data,Semestre,Mando,Clube,Gols,x,Autores OU Id,YYYY-MM-DD,Comp,Mando,Clube,Gols,x,GolsOpp,Opp,Autores). */
 export function parseHistoricalGoalsCsv(s: State, csvText: string): number {
   const db = ensureHistoricalGoals(s);
-  const lines = csvText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  const cleanText = csvText.replace(/^\uFEFF/, "");
+  const lines = cleanText.split(/\r?\n/).filter((l) => l.trim().length > 0);
   const newEntries: HistMatchEntry[] = [];
-  let seqDateByClubYear: Record<string, number> = {};
+  const seqDateByClubYear: Record<string, number> = {};
 
-  for (const line of lines) {
-    const sep = line.includes(";") && !line.includes(",") ? ";" : ",";
-    const re = new RegExp(`${sep}(?=(?:(?:[^"]*"){2})*[^"]*$)`);
-    const parts = line.split(re).map((p) => p.replace(/^"|"$/g, "").trim());
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/^\uFEFF/, "");
+    const parts = line.includes("\t")
+      ? line.split("\t").map((p) => p.replace(/^"|"$/g, "").trim())
+      : (line.match(/(".*?"|[^",;]+|(?<=,|;)(?=,|;)|^(?=,|;)|(?<=,|;)$)/g) ?? [])
+          .map((p) => p.replace(/^"|"$/g, "").trim());
     // Formato 1: 1,1º Semestre,N,Botafogo,0,x,Waltencir (ano inferido em blocos de 54 datas: 1970..1980)
     if (/^\d{1,2}$/.test(parts[0] ?? "") && /Semestre/i.test(parts[1] ?? "")) {
       const date = Number(parts[0]);
