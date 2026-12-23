@@ -6,12 +6,13 @@ import {
 } from "@/sim/ogolParser";
 import { useSim } from "@/sim/store";
 import {
-  allKnownClubs, ensureWorldDb, formatCmPosition, persistWorldDb,
-  type CmLine, type CmSide, type WorldAthlete, type WorldCareerSlot,
+  allKnownClubs, ensureWorldDb, formatCmPosition, persistWorldDb, rosterGroupOf, suggestRosterGroup,
+  type CmLine, type CmSide, type RosterGroup, type WorldAthlete, type WorldCareerSlot,
 } from "@/sim/worldDb";
 
 const LINES: CmLine[] = ["GK", "D", "DM", "M", "AM", "A"];
 const SIDES: CmSide[] = ["D", "E", "C"];
+const ROSTER_GROUPS: RosterGroup[] = ["G", "LD", "Z", "LE", "V", "MC", "M", "A"];
 
 interface Props {
   athleteId: string;
@@ -34,10 +35,11 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
   const [name00s, setName00s] = useState(existing?.name00s ?? "");
   const [number, setNumber] = useState(existing?.number ?? 10);
   const [birthYear, setBirthYear] = useState(existing?.birthYear ?? refYear - 23);
-  const [country, setCountry] = useState(existing?.country ?? "Brasil");
-  const [cmLines, setCmLines] = useState<CmLine[]>(existing?.cmLines ?? ["M"]);
+  const [country, setCountry] = useState(existing?.country ?? "Brasil");  const [cmLines, setCmLines] = useState<CmLine[]>(existing?.cmLines ?? ["M"]);
   const [cmSides, setCmSides] = useState<CmSide[]>(existing?.cmSides ?? ["C"]);
+  const [rosterGroup, setRosterGroup] = useState<RosterGroup>(existing ? rosterGroupOf(existing) : "MC");
   const [career, setCareer] = useState<WorldCareerSlot[]>(existing?.career ?? []);
+
 
   const [ogolUrl, setOgolUrl] = useState(existing?.ogolUrl ?? "");
   const [loadingOgol, setLoadingOgol] = useState(false);
@@ -46,9 +48,17 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
   const [aliasChoices, setAliasChoices] = useState<Record<string, string>>({});
 
   const toggleLine = (l: CmLine) =>
-    setCmLines((prev) => (prev.includes(l) ? prev.filter((x) => x !== l) : [...prev, l]));
+    setCmLines((prev) => {
+      const next = prev.includes(l) ? prev.filter((x) => x !== l) : [...prev, l];
+      setRosterGroup(suggestRosterGroup(next, cmSides));
+      return next;
+    });
   const toggleSide = (sd: CmSide) =>
-    setCmSides((prev) => (prev.includes(sd) ? prev.filter((x) => x !== sd) : [...prev, sd]));
+    setCmSides((prev) => {
+      const next = prev.includes(sd) ? prev.filter((x) => x !== sd) : [...prev, sd];
+      setRosterGroup(suggestRosterGroup(cmLines, next));
+      return next;
+    });
 
   const handleImportOgol = async () => {
     if (!ogolUrl.trim()) return;
@@ -110,12 +120,14 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
     [...list].sort((a, b) => b.year - a.year || b.semester - a.semester);
 
   const addCareerRow = () => {
-    setCareer((prev) =>
-      sortCareer([
+    setCareer((prev) => {
+      const maxYear = prev.length > 0 ? Math.max(...prev.map((r) => r.year)) : refYear - 1;
+      const nextYear = maxYear + 1;
+      return sortCareer([
         ...prev,
-        { year: refYear, semester: refSem, club: clubs[0] ?? "Santos", paralelo70s: name70s, paralelo00s: name00s, origin: "", j: 0, g: 0 },
-      ]),
-    );
+        { year: nextYear, semester: 1, club: clubs[0] ?? "Santos", paralelo70s: name70s, paralelo00s: name00s, origin: "", j: 0, g: 0 },
+      ]);
+    });
   };
 
   const updateSlot = (idx: number, patch: Partial<WorldCareerSlot>) => {
@@ -241,6 +253,12 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
               <span className="mx-1 text-muted-foreground">//</span>
               {SIDES.map((sd) => <button key={sd} type="button" onClick={() => toggleSide(sd)} className={`px-2 py-0.5 rounded border text-[11px] font-bold ${cmSides.includes(sd) ? "bg-primary text-primary-foreground border-primary" : "border-border"}`}>{sd}</button>)}
             </div>
+            <div className="pt-1 flex flex-wrap items-center gap-1">
+              <span className="text-[11px] text-muted-foreground mr-1">Setor Elenco:</span>
+              {ROSTER_GROUPS.map((rg) => (
+                <button key={rg} type="button" onClick={() => setRosterGroup(rg)} className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${rosterGroup === rg ? "bg-emerald-600 text-white border-emerald-600" : "border-border"}`}>{rg}</button>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -255,21 +273,21 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[780px] text-xs">
-              <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="p-1">Ano</th><th className="p-1">Sem</th><th className="p-1">Clube</th><th className="p-1">Origem</th><th className="p-1">Clube Origem</th><th className="p-1">Paralelo 70s</th><th className="p-1">Paralelo 00s</th><th className="p-1">J</th><th className="p-1">G</th><th className="p-1">Ação</th></tr></thead>
+            <table className="w-full text-[11px]">
+              <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="p-1 text-center">✕</th><th className="p-1">Ano</th><th className="p-1">Sem</th><th className="p-1">Clube</th><th className="p-1">Origem</th><th className="p-1">Clube Origem</th><th className="p-1">Paralelo 70s</th><th className="p-1">Paralelo 00s</th><th className="p-1">J</th><th className="p-1">G</th></tr></thead>
               <tbody>
                 {career.map((row, idx) => (
                   <tr key={idx} className="border-b border-border/50">
-                    <td className="p-1"><input type="number" min={2000} className="field w-20 py-1 text-center" value={row.year} onChange={(e) => updateSlot(idx, { year: Number(e.target.value) })} /></td>
-                    <td className="p-1"><select className="field w-16 py-1" value={row.semester} onChange={(e) => updateSlot(idx, { semester: Number(e.target.value) as Semester })}><option value={1}>1º</option><option value={2}>2º</option></select></td>
-                    <td className="p-1"><div className="flex items-center gap-1"><select className="field w-40 py-1" value={row.club} onChange={(e) => updateSlot(idx, { club: e.target.value })}>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select>{row.club && <button type="button" title="Abrir página do clube" onClick={() => onOpenClub(row.club, row.year, row.semester)} className="text-gold-deep underline font-bold">↗</button>}</div></td>
-                    <td className="p-1"><select className="field w-24 py-1" value={row.origin ?? ""} onChange={(e) => updateSlot(idx, { origin: e.target.value as "" | "emp." | "VE" })}><option value="">Normal</option><option value="emp.">emp.</option><option value="VE">VE</option></select></td>
-                    <td className="p-1">{row.origin === "emp." ? <div className="flex items-center gap-1"><select className="field w-36 py-1" value={row.parentClub ?? ""} onChange={(e) => updateSlot(idx, { parentClub: e.target.value })}><option value="">—</option>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select>{row.parentClub && <button type="button" title="Ir para emprestados" onClick={() => onOpenClub(row.parentClub!, row.year, row.semester, "ELENCO")} className="text-primary underline font-bold">↗</button>}</div> : <span className="text-muted-foreground">—</span>}</td>
-                    <td className="p-1"><input className="field w-32 py-1" value={row.paralelo70s ?? name70s} onChange={(e) => updateSlot(idx, { paralelo70s: e.target.value })} /></td>
-                    <td className="p-1"><input className="field w-32 py-1" value={row.paralelo00s ?? name00s} onChange={(e) => updateSlot(idx, { paralelo00s: e.target.value })} /></td>
-                    <td className="p-1"><input type="number" className="field w-14 py-1 text-center" value={row.j ?? 0} onChange={(e) => updateSlot(idx, { j: Number(e.target.value) })} /></td>
-                    <td className="p-1"><input type="number" className="field w-14 py-1 text-center" value={row.g ?? 0} onChange={(e) => updateSlot(idx, { g: Number(e.target.value) })} /></td>
-                    <td className="p-1 text-center"><button type="button" title="Remover semestre" onClick={() => setCareer((p) => p.filter((_, i) => i !== idx))} className="rounded bg-destructive/15 px-2 py-1 text-destructive font-bold hover:bg-destructive/30">✕</button></td>
+                    <td className="p-1 text-center"><button type="button" title="Remover semestre" onClick={() => setCareer((p) => p.filter((_, i) => i !== idx))} className="rounded bg-destructive/15 px-1.5 py-0.5 text-destructive font-bold hover:bg-destructive/30">✕</button></td>
+                    <td className="p-1"><input type="number" min={2000} className="field w-16 py-0.5 px-1 text-center text-[11px]" value={row.year} onChange={(e) => updateSlot(idx, { year: Number(e.target.value) })} /></td>
+                    <td className="p-1"><select className="field w-12 py-0.5 px-1 text-[11px]" value={row.semester} onChange={(e) => updateSlot(idx, { semester: Number(e.target.value) as Semester })}><option value={1}>1º</option><option value={2}>2º</option></select></td>
+                    <td className="p-1"><div className="flex items-center gap-0.5"><select className="field w-32 py-0.5 px-1 text-[11px]" value={row.club} onChange={(e) => updateSlot(idx, { club: e.target.value })}>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select>{row.club && <button type="button" title="Abrir página do clube" onClick={() => onOpenClub(row.club, row.year, row.semester)} className="text-gold-deep underline font-bold">↗</button>}</div></td>
+                    <td className="p-1"><select className="field w-16 py-0.5 px-1 text-[11px]" value={row.origin ?? ""} onChange={(e) => updateSlot(idx, { origin: e.target.value as "" | "emp." | "VE" })}><option value="">Normal</option><option value="emp.">emp.</option><option value="VE">VE</option></select></td>
+                    <td className="p-1">{row.origin === "emp." ? <div className="flex items-center gap-0.5"><select className="field w-28 py-0.5 px-1 text-[11px]" value={row.parentClub ?? ""} onChange={(e) => updateSlot(idx, { parentClub: e.target.value })}><option value="">—</option>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select>{row.parentClub && <button type="button" title="Ir para emprestados" onClick={() => onOpenClub(row.parentClub!, row.year, row.semester, "ELENCO")} className="text-primary underline font-bold">↗</button>}</div> : <span className="text-muted-foreground">—</span>}</td>
+                    <td className="p-1"><input className="field w-24 py-0.5 px-1 text-[11px]" value={row.paralelo70s ?? name70s} onChange={(e) => updateSlot(idx, { paralelo70s: e.target.value })} /></td>
+                    <td className="p-1"><input className="field w-24 py-0.5 px-1 text-[11px]" value={row.paralelo00s ?? name00s} onChange={(e) => updateSlot(idx, { paralelo00s: e.target.value })} /></td>
+                    <td className="p-1"><input type="number" className="field w-11 py-0.5 px-1 text-center text-[11px]" value={row.j ?? 0} onChange={(e) => updateSlot(idx, { j: Number(e.target.value) })} /></td>
+                    <td className="p-1"><input type="number" className="field w-11 py-0.5 px-1 text-center text-[11px]" value={row.g ?? 0} onChange={(e) => updateSlot(idx, { g: Number(e.target.value) })} /></td>
                   </tr>
                 ))}
               </tbody>
