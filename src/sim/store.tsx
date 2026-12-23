@@ -41,7 +41,17 @@ export function SimProvider({ children }: { children: ReactNode }) {
       setS(initialState());
     }
   }, []);
-  useEffect(() => { if (s) localStorage.setItem(KEY, JSON.stringify(s)); }, [s]);
+  useEffect(() => {
+    if (!s) return;
+    try {
+      const slim = { ...s } as Record<string, unknown>;
+      delete slim.worldDb;
+      delete slim.histGoalsDb;
+      localStorage.setItem(KEY, JSON.stringify(slim));
+    } catch (err) {
+      console.warn("Aviso ao salvar estado no localStorage:", err);
+    }
+  }, [s]);
   if (!s) return <div className="p-10 text-center text-muted-foreground">Carregando…</div>;
   const update = (fn: (d: State) => State | void) => setS((prev) => { if (!prev) return prev; const d = JSON.parse(JSON.stringify(prev)) as State; return fn(d) ?? d; });
   const replace = (next: State) => setS(safeSync(next));
