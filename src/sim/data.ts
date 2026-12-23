@@ -151,30 +151,7 @@ export const REGIONAL_UF_ORDER: string[] = [
   "PR", "SC", "RS",
 ];
 
-export const NAME_MIGRATIONS: Record<string, string> = {
-  "Linhares": "Linhares-ES",
-  "Trem": "Trem-AP",
-  "Luverdense": "Luverdense-MT",
-  "Galvez": "Galvez-AC",
-  "Guará": "Guará-DF",
-  "Coruripe": "Coruripe-AL",
-  "Princesa do Solimões": "Princesa do Solimões-AM",
-  "Lagartense": "Lagartense-SE",
-  "4 de Julho": "4 de Julho-PI",
-  "São José-PA": "São José-RS",
-  "América MG": "América-MG", "Confiança SE": "Confiança-SE", "Confiança": "Confiança-SE",
-  "Moto Club MA": "Moto Club-MA", "Moto Club": "Moto Club-MA", "Luziânia DF": "Luziânia-DF",
-  "Luziânia": "Luziânia-DF", "Itabaiana": "Itabaiana-SE", "Juazeiro": "Juazeiro-BA",
-  "Sampaio Corrêa": "Sampaio Corrêa-MA", "Baraúnas": "Baraúnas-RN", "ABC": "ABC-RN",
-  "Caxias": "Caxias-RS", "União São João-SP": "União São João", "Tuna Luso-PA": "Tuna Luso",
-  "Serra": "Serra-ES", "Mixto": "Mixto-MT", "Ji-Paraná": "Ji-Paraná-RO",
-  "Baré": "Baré-RR", "River-PI": "Ríver-PI", "Sergipe": "Sergipe-SE",
-  "Bragantino": "Bragantino-SP", "Operário-VG": "Operário-MT", "Sul América": "Sul América-AM",
-  "Colinas": "Colinas-TO", "Chapadinha": "Chapadinha-MA", "Maranguape": "Maranguape-CE",
-  "União Rondonópolis": "União Rondonópolis-MT", "Altos": "Altos-PI", "River-RR": "Ríver-RR",
-  "Central": "Central-PE", "CRAC": "CRAC-GO", "ASSU": "ASSU-RN",
-  "Potiguar": "Potiguar Mossoró-RN", "Maracanã": "Maracanã-CE",
-};
+export const NAME_MIGRATIONS: Record<string, string> = {};
 
 export const STATE_RELEGATION_SPOTS: Record<string, number> = {
   SP: 2, RJ: 1, MG: 2, RS: 1, PR: 1, BA: 1, PE: 1, GO: 1, SC: 1, CE: 1, PA: 1,
