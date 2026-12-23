@@ -152,9 +152,11 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
     update((d) => {
       const db = ensureWorldDb(d);
       const record: WorldAthlete = {
-        id: athleteId, name70s: name70s.trim(), name00s: name00s.trim(),
+        id: athleteId,
+        ...(existing?.ogolId ? { ogolId: existing.ogolId } : {}),
+        name70s: name70s.trim(), name00s: name00s.trim(),
         number, birthYear, country: country.trim() || "Brasil",
-        sector, cmLines, cmSides, cmPosText,
+        sector, rosterGroup, cmLines, cmSides, cmPosText,
         ...(ogolUrl.trim() ? { ogolUrl: ogolUrl.trim() } : {}),
         career: cleanCareer,
       };
