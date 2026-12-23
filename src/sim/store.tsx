@@ -43,7 +43,7 @@ export function SimProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => { if (s) localStorage.setItem(KEY, JSON.stringify(s)); }, [s]);
   if (!s) return <div className="p-10 text-center text-muted-foreground">Carregando…</div>;
-  const update = (fn: (d: State) => State | void) => setS((prev) => { if (!prev) return prev; const d = structuredClone(prev); return fn(d) ?? d; });
+  const update = (fn: (d: State) => State | void) => setS((prev) => { if (!prev) return prev; const d = JSON.parse(JSON.stringify(prev)) as State; return fn(d) ?? d; });
   const replace = (next: State) => setS(safeSync(next));
   return <SimCtx.Provider value={{ s, update, replace }}>{children}</SimCtx.Provider>;
 }
