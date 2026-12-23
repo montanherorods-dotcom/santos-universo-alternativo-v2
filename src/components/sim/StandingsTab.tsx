@@ -116,13 +116,15 @@ export function StandingsTab() {
   const activeUfs = activeSerieAUfs(view.participants.sa);
   const hasStateGames = view.fixtures.some((f) => f.comp === "EST");
   const estChamp = c === "EST" ? stateChampion(view, uf) : null;
+  const customA2 = (view.participants as typeof view.participants & { stateSecondLeagues?: Record<string, string[]> }).stateSecondLeagues;
   const secondDivs = ensureStateSecondDivisions(view.participants);
-const a2RowsFor = (code: string): Row[] => {
-  const base = view.stateTables?.[`${code}_A2`] ?? [];
-  const seen = new Set(base.map((r) => r.team));
-  const missing = (secondDivs[code] ?? []).filter((t) => !seen.has(t)).map((team) => ({ team, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, pts: 0 }));
-  return [...base, ...missing].slice(0, 16);
-};
+  const a2RowsFor = (code: string): Row[] => {
+    const officialList = customA2?.[code]?.length === 16 ? customA2[code]! : (secondDivs[code] ?? []);
+    const base = view.stateTables?.[`${code}_A2`] ?? [];
+    const seen = new Set(base.map((r) => r.team));
+    const missing = officialList.filter((t) => !seen.has(t)).map((team) => ({ team, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, pts: 0 }));
+    return [...base, ...missing].slice(0, 16);
+  };
   const spA3Rows: Row[] = view.stateTables?.["SP_A3"] ?? ensurePaulistaA3(view.participants).map((team) => ({ team, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, pts: 0 }));
 
   return (
@@ -169,7 +171,7 @@ const a2RowsFor = (code: string): Row[] => {
             {estChamp && <span className="font-bold text-gold-deep">🏆 Campeão {stateDivisionLabel(uf, "A1")}: {estChamp}</span>}
           </div>
           {!hasStateGames ? (
-            <p className="panel p-4 text-sm text-muted-foreground">Os demais estaduais entram no calendário a partir da próxima temporada gerada (2006+).</p>
+            <p className="panel p-4 text-sm text-muted-foreground">Os demais estaduais entram no calendário a partir de 2000.</p>
           ) : uf === "RJ" && activeUfs.has("RJ") ? (
             (() => {
               const { gbA, gbB, trA, trB, geral } = cariocaTables(view);
