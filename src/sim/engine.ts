@@ -334,7 +334,7 @@ export function dateSlots(d: number, fixtures: Fixture[] = []): { comp: Comp; la
     if (gi >= 0) { out.push({ comp: "LIB", label: `Grupos R${gi + 1}` }); out.push({ comp: "MER", label: `Grupos R${gi + 1}` }); }
     for (const c of ["CDB", "LIB", "MER"] as Comp[]) {
       for (const [st, [a, b]] of Object.entries(KO_DATES[c]!)) {
-        if (st === "SEL") continue;
+        if (st === "SEL" || (st === "PRE" && c === "CDB")) continue;
         if (a === d) out.push({ comp: c, label: `${STAGE_NAMES[st]} (ida)` });
         if (b === d) out.push({ comp: c, label: `${STAGE_NAMES[st]} (volta)` });
       }
