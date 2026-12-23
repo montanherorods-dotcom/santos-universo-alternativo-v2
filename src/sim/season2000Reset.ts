@@ -1,4 +1,4 @@
-import { initialState, normalizeState, simulateRound, type State } from "./engine";
+import { generateSeason, initialState, normalizeState, simulateRound, type State } from "./engine";
 import { ensureForeignWorld, generateForeignSeason } from "./foreignLeagues";
 import { defaultForeignRating, ALL_FOREIGN_LEAGUES } from "./foreignData";
 import { ensureHistoricalGoals } from "./historicalGoals";
@@ -163,7 +163,11 @@ export function buildSeason2000State(current: State): State {
   const normalized = normalizeState(base);
   (normalized as State & { technicalRank?: string[] }).technicalRank = rank2000;
 
-  // Copa do Brasil 2000: 64 clubes diretos (sem Preliminar), tirando Libertadores/Mercosul e excluindo Castanhal e Unibol Pernambuco
+  // Gera todas as competições da temporada 2000 (Paulista, Estaduais, Série C, Libertadores, Mercosul)
+  generateSeason(normalized);
+
+  // Substitui a Copa do Brasil pelos 64 clubes diretos (sem Preliminar), excluindo Libertadores/Mercosul + Castanhal e Unibol Pernambuco
+  normalized.fixtures = normalized.fixtures.filter((f) => f.comp !== "CDB");
   const contOut = new Set([...normalized.participants.lib, ...normalized.participants.mer, ...normalized.participants.merPre]);
   const excludedSC = new Set(["Castanhal", "Unibol Pernambuco"]);
   const cdb64 = [
@@ -181,9 +185,10 @@ export function buildSeason2000State(current: State): State {
     normalized.fixtures.push({ id: `${tie}|6`, date: 6, comp: "CDB", stage: "F1", home: better, away: worse, tie, leg: 2, seed: better });
   }
 
-  generateStateFixtures(normalized);
   ensureForeignWorld(normalized);
-  generateForeignSeason(normalized);
+  if (!normalized.fixtures.some((f) => (f.comp as string) === "FL_ARG")) {
+    generateForeignSeason(normalized);
+  }
   simulateRound(normalized, 1);
 
   return normalized;
