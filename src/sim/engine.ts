@@ -8,7 +8,7 @@ import { advanceStateFixtures, computeAutoSerieCReps, ensureStateLeagues, estDat
 import { advanceSerieDFixtures, buildRegionalGroups } from "./serieD";
 import { advanceForeignLeagues, advanceForeignYear, generateForeignSeason, uclChampion } from "./foreignLeagues";
 import { defaultForeignRating, foreignCountryOf } from "./foreignData";
-import { consumeHistoricalGoals, ensureHistoricalGoals } from "./historicalGoals";
+import { consumeHistoricalGoals, ensureHistoricalGoals, shouldUseHistoricalGoals } from "./historicalGoals";
 
 
 export type Comp = "PAU" | "EST" | "LIB" | "MER" | "CDB" | "SA" | "SB" | "SC" | "SD" | "MUN" | "REC";
@@ -635,9 +635,11 @@ function poisson(l: number) { const L = Math.exp(-l); let k = 0, p = 1; do { k++
 export function simFixture(s: State, f: Fixture) {
   const histHome = consumeHistoricalGoals(s, f, f.home, "C");
   const histAway = consumeHistoricalGoals(s, f, f.away, "F");
+  const useHistH = shouldUseHistoricalGoals(s, f.home);
+  const useHistA = shouldUseHistoricalGoals(s, f.away);
   const real = REAL_2000[`${f.home} x ${f.away}`];
   const dh = REAL_DIV_2000[f.home], da = REAL_DIV_2000[f.away];
-  if (!histHome && !histAway && real && dh && dh === da && dh !== "X") { [f.hg, f.ag] = real; }
+  if (!useHistH && !useHistA && real && dh && dh === da && dh !== "X") { [f.hg, f.ag] = real; }
   else {
     const rh = s.ratings[f.home] ?? (foreignCountryOf(f.home) ? defaultForeignRating(f.home) : 55);
     const ra = s.ratings[f.away] ?? (foreignCountryOf(f.away) ? defaultForeignRating(f.away) : 55);
