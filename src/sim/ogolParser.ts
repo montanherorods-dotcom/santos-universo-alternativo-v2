@@ -220,12 +220,12 @@ export function parseOgolAthleteHtml(s: State, html: string, targetYear: number,
       baseYr = Number(yrMatch[1]);
       lastBaseYear = baseYr;
       lastSubIdx = 0;
-      semester = yrMatch[2] ? 2 : 1;
+      semester = 1;
       clubColIdx = yrCellIdx + 1;
     } else if (lastBaseYear !== null && tr.querySelector("a[href*='equipe'], a[href*='/clube']")) {
       baseYr = lastBaseYear;
       lastSubIdx++;
-      semester = lastSubIdx === 1 ? 2 : 1;
+      semester = 2;
       clubColIdx = cells.findIndex((c) => c.length >= 2 && !/^\d+$/.test(c) && c !== "-");
       if (clubColIdx < 0) return;
     } else {
@@ -252,7 +252,7 @@ export function parseOgolAthleteHtml(s: State, html: string, targetYear: number,
     rawRows.push({
       year, semester, rawClub, matchedClub: resClub.club, unmatchedClub: resClub.unmatched,
       isLoan: Boolean(loanMatch || isSimpleLoan), rawParentClub: rawParent, matchedParentClub: resParent.club,
-      j: nums[0] ?? 0, g: nums[1] ?? 0,
+      j: 0, g: 0,
     });
   });
 
@@ -261,7 +261,7 @@ export function parseOgolAthleteHtml(s: State, html: string, targetYear: number,
   for (const r of rawRows) {
     const k = `${r.year}|${r.semester}`;
     const prev = bySem.get(k);
-    if (!prev || r.j > prev.j) bySem.set(k, r);
+    if (!prev) bySem.set(k, r);
   }
 
   return {
