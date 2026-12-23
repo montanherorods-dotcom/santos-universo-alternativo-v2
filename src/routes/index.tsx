@@ -64,9 +64,16 @@ function App() {
   };
   const importGoalsCsv = async (f: File) => {
     try {
-      const text = await f.text();
-      let count = 0;
-      update((d) => { count = parseHistoricalGoalsCsv(d, text); });
+      const buf = await f.arrayBuffer();
+      let text = new TextDecoder("utf-8").decode(buf);
+      if (text.includes("\uFFFD")) {
+        text = new TextDecoder("iso-8859-1").decode(buf);
+      }
+      const probe = structuredClone(s);
+      const count = parseHistoricalGoalsCsv(probe, text);
+      if (count > 0) {
+        update((d) => { parseHistoricalGoalsCsv(d, text); });
+      }
       alert(`${count} partidas históricas (70s → 00s) carregadas com sucesso!`);
     } catch {
       alert("Erro ao ler o arquivo CSV de gols históricos.");
