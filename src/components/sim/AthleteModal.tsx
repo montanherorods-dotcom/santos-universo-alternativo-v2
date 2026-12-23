@@ -6,7 +6,7 @@ import {
 } from "@/sim/ogolParser";
 import { useSim } from "@/sim/store";
 import {
-  allKnownClubs, ensureWorldDb, formatCmPosition,
+  allKnownClubs, ensureWorldDb, formatCmPosition, persistWorldDb,
   type CmLine, type CmSide, type WorldAthlete, type WorldCareerSlot,
 } from "@/sim/worldDb";
 
@@ -149,6 +149,7 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
       const idx = db.athletes.findIndex((a) => a.id === athleteId);
       if (idx >= 0) db.athletes[idx] = record;
       else db.athletes.push(record);
+      persistWorldDb(db);
     });
     onClose();
   };
@@ -206,8 +207,30 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
         </section>
 
         <section className="grid gap-3 sm:grid-cols-3 text-xs">
-          <label className="space-y-1"><span className="font-semibold">Nome 70s (Paralelo)</span><input className="field" value={name70s} onChange={(e) => setName70s(e.target.value)} /></label>
-          <label className="space-y-1"><span className="font-semibold">Nome 00s (Atleta)</span><input className="field" value={name00s} onChange={(e) => setName00s(e.target.value)} /></label>
+          <label className="space-y-1">
+            <span className="font-semibold">Nome 70s (Paralelo)</span>
+            <input
+              className="field"
+              value={name70s}
+              onChange={(e) => {
+                const val = e.target.value;
+                setCareer((prev) => prev.map((r) => (!r.paralelo70s || r.paralelo70s === name70s ? { ...r, paralelo70s: val } : r)));
+                setName70s(val);
+              }}
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="font-semibold">Nome 00s (Atleta)</span>
+            <input
+              className="field"
+              value={name00s}
+              onChange={(e) => {
+                const val = e.target.value;
+                setCareer((prev) => prev.map((r) => (!r.paralelo00s || r.paralelo00s === name00s ? { ...r, paralelo00s: val } : r)));
+                setName00s(val);
+              }}
+            />
+          </label>
           <label className="space-y-1"><span className="font-semibold">Numeração</span><input type="number" className="field" value={number} onChange={(e) => setNumber(Number(e.target.value) || 0)} /></label>
           <label className="space-y-1"><span className="font-semibold">Ano Nascimento (+30)</span><input type="number" className="field" value={birthYear} onChange={(e) => setBirthYear(Number(e.target.value) || 1980)} /></label>
           <label className="space-y-1"><span className="font-semibold">País Nascimento</span><input className="field" value={country} onChange={(e) => setCountry(e.target.value)} /></label>
