@@ -5,6 +5,7 @@ import { normalizeSumula, type Comp, type Fixture, type Player, type Sector, typ
 
 export type CmLine = "GK" | "D" | "DM" | "M" | "AM" | "A";
 export type CmSide = "D" | "E" | "C";
+export type RosterGroup = "G" | "LD" | "Z" | "LE" | "V" | "MC" | "M" | "A";
 
 export interface WorldCareerSlot {
   year: number;
@@ -27,6 +28,7 @@ export interface WorldAthlete {
   birthYear: number;
   country: string;
   sector: Sector;
+  rosterGroup?: RosterGroup;
   cmLines: CmLine[];
   cmSides: CmSide[];
   cmPosText: string;
@@ -100,6 +102,25 @@ export function sectorFromCmLines(lines: CmLine[]): Sector {
   if (lines.includes("D") || lines.includes("DM")) return "D";
   if (lines.includes("A") || lines.includes("AM")) return "A";
   return "M";
+}
+
+export function suggestRosterGroup(lines: CmLine[], sides: CmSide[]): RosterGroup {
+  if (lines.includes("GK")) return "G";
+  if (lines.includes("D")) {
+    if (sides.includes("D") && !sides.includes("C") && !sides.includes("E")) return "LD";
+    if (sides.includes("E") && !sides.includes("C") && !sides.includes("D")) return "LE";
+    return "Z";
+  }
+  if (lines.includes("DM")) return "V";
+  if (lines.includes("AM")) return "M";
+  if (lines.includes("M")) return "MC";
+  if (lines.includes("A")) return "A";
+  return "MC";
+}
+
+export function rosterGroupOf(ath: WorldAthlete): RosterGroup {
+  if (ath.rosterGroup) return ath.rosterGroup;
+  return suggestRosterGroup(ath.cmLines, ath.cmSides);
 }
 
 const WORLD_DB_KEY = "santos-sim-worlddb-v1";
