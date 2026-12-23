@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
-import type { Fixture, Semester, Sumula } from "@/sim/engine";
+import { playerAge, type Fixture, type Semester, type Sumula } from "@/sim/engine";
 import { useSim } from "@/sim/store";
-import { allKnownClubs, ensureWorldDb, saveGlobalSumula, sumulaForFixture } from "@/sim/worldDb";
+import { allKnownClubs, ensureWorldDb, persistWorldDb, saveGlobalSumula, sumulaForFixture } from "@/sim/worldDb";
 import { AthleteModal } from "./AthleteModal";
 import { ClubModal } from "./ClubModal";
 
@@ -20,7 +20,10 @@ export function WorldNavProvider({ children }: { children: ReactNode }) {
   const [athleteModal, setAthleteModal] = useState<{ id: string; year?: number; semester?: Semester } | null>(null);
   const [sumulaFixture, setSumulaFixture] = useState<Fixture | null>(null);
   const [dirOpen, setDirOpen] = useState(false);
+  const [dirTab, setDirTab] = useState<"CLUBES" | "ATLETAS">("ATLETAS");
   const [dirQuery, setDirQuery] = useState("");
+  const [colFilter, setColFilter] = useState({ n70: "", n00: "", pos: "", country: "", club: "", status: "ALL" });
+  const [athSort, setAthSort] = useState<{ col: "number" | "name70s" | "name00s" | "age" | "pos" | "country" | "club"; dir: 1 | -1 }>({ col: "name70s", dir: 1 });
 
   const openClub = (club: string, year?: number, semester?: Semester, tab?: string) => {
     setDirOpen(false);
@@ -51,30 +54,151 @@ export function WorldNavProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={{ openClub, openAthlete, openGlobalSumula, openDirectory }}>
       <div onClick={handleGlobalClick}>{children}</div>
 
-      {dirOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3" onClick={() => setDirOpen(false)}>
-          <div className="panel max-h-[85vh] w-full max-w-2xl overflow-y-auto p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-border pb-2">
-              <h3 className="font-bold uppercase text-gold-deep">Enciclopédia · Clubes & Atletas (Ogol)</h3>
-              <button onClick={() => setDirOpen(false)} className="btn py-1 text-xs">Fechar</button>
-            </div>
-            <div className="flex gap-2">
-              <input className="field flex-1" placeholder="Buscar clube (Brasil ou Exterior)..." value={dirQuery} onChange={(e) => setDirQuery(e.target.value)} />
-              <button onClick={() => openAthlete(crypto.randomUUID())} className="btn btn-gold text-xs">+ Novo Atleta (Ogol)</button>
-            </div>
-            <div className="grid max-h-96 gap-1.5 overflow-y-auto sm:grid-cols-2 text-xs">
-              {allKnownClubs(s)
-                .filter((c) => c.toLowerCase().includes(dirQuery.trim().toLowerCase()))
-                .slice(0, 80)
-                .map((c) => (
-                  <button key={c} onClick={() => openClub(c)} className="rounded border border-border/60 px-2.5 py-1.5 text-left font-semibold hover:bg-muted/40">
-                    {c}
-                  </button>
-                ))}
+      {dirOpen && (() => {
+        const wdb = ensureWorldDb(s);
+        const curSem: Semester = s.revealed >= 27 ? 2 : 1;
+        const toggleAthSort = (col: typeof athSort.col) =>
+          setAthSort((p) => (p.col === col ? { col, dir: p.dir === 1 ? -1 : 1 } : { col, dir: 1 }));
+
+        const athleteRows = wdb.athletes
+          .map((a) => {
+            const latest = [...a.career].sort((x, y) => y.year - x.year || y.semester - x.semester)[0];
+            const n70 = a.name70s || "";
+            const n00 = a.name00s || "";
+            const age = playerAge(a.birthYear, s.season, curSem);
+            const clubName = latest?.club || "Sem clube";
+            const isLoaned = latest?.origin === "emp.";
+            const isPending = !n00.trim();
+            return { a, n70, n00, age, clubName, isLoaned, isPending };
+          })
+          .filter((r) => {
+            if (colFilter.n70 && !r.n70.toLowerCase().includes(colFilter.n70.toLowerCase())) return false;
+            if (colFilter.n00 && !r.n00.toLowerCase().includes(colFilter.n00.toLowerCase())) return false;
+            if (colFilter.pos && !r.a.cmPosText.toLowerCase().includes(colFilter.pos.toLowerCase())) return false;
+            if (colFilter.country && !r.a.country.toLowerCase().includes(colFilter.country.toLowerCase())) return false;
+            if (colFilter.club && !r.clubName.toLowerCase().includes(colFilter.club.toLowerCase())) return false;
+            if (colFilter.status === "PENDENTE" && !r.isPending) return false;
+            if (colFilter.status === "COMPLETO" && r.isPending) return false;
+            if (colFilter.status === "EMPRESTADO" && !r.isLoaned) return false;
+            return true;
+          })
+          .sort((x, y) => {
+            const d = athSort.dir;
+            if (athSort.col === "number") return (x.a.number - y.a.number) * d;
+            if (athSort.col === "age") return (x.age - y.age) * d;
+            if (athSort.col === "name70s") return x.n70.localeCompare(y.n70, "pt-BR") * d;
+            if (athSort.col === "name00s") return x.n00.localeCompare(y.n00, "pt-BR") * d;
+            if (athSort.col === "pos") return x.a.cmPosText.localeCompare(y.a.cmPosText, "pt-BR") * d;
+            if (athSort.col === "country") return x.a.country.localeCompare(y.a.country, "pt-BR") * d;
+            return x.clubName.localeCompare(y.clubName, "pt-BR") * d;
+          });
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3" onClick={() => setDirOpen(false)}>
+            <div className="panel max-h-[90vh] w-full max-w-5xl overflow-y-auto p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
+                <div className="flex items-center gap-2">
+                  <h3 className="font-bold uppercase text-gold-deep">Enciclopédia · Clubes & Banco de Atletas</h3>
+                  <button onClick={() => setDirTab("ATLETAS")} className={`btn py-1 text-xs ${dirTab === "ATLETAS" ? "btn-gold" : ""}`}>Banco de Atletas ({wdb.athletes.length})</button>
+                  <button onClick={() => setDirTab("CLUBES")} className={`btn py-1 text-xs ${dirTab === "CLUBES" ? "btn-gold" : ""}`}>Clubes</button>
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={() => openAthlete(crypto.randomUUID())} className="btn btn-gold py-1 text-xs">+ Novo Atleta (Ogol)</button>
+                  <button onClick={() => setDirOpen(false)} className="btn py-1 text-xs">Fechar</button>
+                </div>
+              </div>
+
+              {dirTab === "CLUBES" ? (
+                <>
+                  <input className="field" placeholder="Buscar clube (Brasil ou Exterior)..." value={dirQuery} onChange={(e) => setDirQuery(e.target.value)} />
+                  <div className="grid max-h-96 gap-1.5 overflow-y-auto sm:grid-cols-3 text-xs">
+                    {allKnownClubs(s)
+                      .filter((c) => c.toLowerCase().includes(dirQuery.trim().toLowerCase()))
+                      .slice(0, 120)
+                      .map((c) => (
+                        <button key={c} onClick={() => openClub(c)} className="rounded border border-border/60 px-2.5 py-1.5 text-left font-semibold hover:bg-muted/40">
+                          {c}
+                        </button>
+                      ))}
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Exibindo <strong>{athleteRows.length}</strong> de {wdb.athletes.length} atletas · Clique nos cabeçalhos para ordenar</span>
+                    <select className="field w-auto py-1" value={colFilter.status} onChange={(e) => setColFilter((f) => ({ ...f, status: e.target.value }))}>
+                      <option value="ALL">Todos os status</option>
+                      <option value="PENDENTE">Paralelo pendente (Vermelho)</option>
+                      <option value="COMPLETO">Paralelo completo (Branco)</option>
+                      <option value="EMPRESTADO">Emprestado (Azul)</option>
+                    </select>
+                  </div>
+                  <div className="overflow-x-auto max-h-[65vh]">
+                    <table className="w-full min-w-[760px]">
+                      <thead>
+                        <tr className="border-b border-border text-left text-muted-foreground">
+                          <th className="p-1 cursor-pointer" onClick={() => toggleAthSort("number")}>Nº</th>
+                          <th className="p-1 cursor-pointer" onClick={() => toggleAthSort("name70s")}>Nome 70s</th>
+                          <th className="p-1 cursor-pointer" onClick={() => toggleAthSort("name00s")}>Nome 00s</th>
+                          <th className="p-1 cursor-pointer" onClick={() => toggleAthSort("age")}>Idade</th>
+                          <th className="p-1 cursor-pointer" onClick={() => toggleAthSort("pos")}>Posição</th>
+                          <th className="p-1 cursor-pointer" onClick={() => toggleAthSort("country")}>País</th>
+                          <th className="p-1 cursor-pointer" onClick={() => toggleAthSort("club")}>Clube</th>
+                          <th className="p-1 text-center">Excluir</th>
+                        </tr>
+                        <tr className="border-b border-border bg-muted/20">
+                          <th className="p-1"></th>
+                          <th className="p-1"><input className="field py-0.5 text-[11px]" placeholder="Filtrar 70s..." value={colFilter.n70} onChange={(e) => setColFilter((f) => ({ ...f, n70: e.target.value }))} /></th>
+                          <th className="p-1"><input className="field py-0.5 text-[11px]" placeholder="Filtrar 00s..." value={colFilter.n00} onChange={(e) => setColFilter((f) => ({ ...f, n00: e.target.value }))} /></th>
+                          <th className="p-1"></th>
+                          <th className="p-1"><input className="field py-0.5 text-[11px]" placeholder="Pos..." value={colFilter.pos} onChange={(e) => setColFilter((f) => ({ ...f, pos: e.target.value }))} /></th>
+                          <th className="p-1"><input className="field py-0.5 text-[11px]" placeholder="País..." value={colFilter.country} onChange={(e) => setColFilter((f) => ({ ...f, country: e.target.value }))} /></th>
+                          <th className="p-1"><input className="field py-0.5 text-[11px]" placeholder="Clube..." value={colFilter.club} onChange={(e) => setColFilter((f) => ({ ...f, club: e.target.value }))} /></th>
+                          <th className="p-1"></th>
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {athleteRows.map(({ a, n70, n00, age, clubName, isLoaned, isPending }) => {
+                          const color = isLoaned ? "text-blue-400 font-bold" : isPending ? "text-red-500 font-bold" : "font-semibold";
+                          return (
+                            <tr key={a.id} className="border-b border-border/40 hover:bg-muted/30">
+                              <td className="p-1 font-mono">{a.number}</td>
+                              <td className="p-1"><button onClick={() => openAthlete(a.id)} className={`hover:underline text-left ${color}`}>{n70 || "—"}</button></td>
+                              <td className="p-1"><button onClick={() => openAthlete(a.id)} className="hover:underline text-left">{n00 || "—"}</button></td>
+                              <td className="p-1">{age}</td>
+                              <td className="p-1 font-mono">{a.cmPosText}</td>
+                              <td className="p-1">{a.country}</td>
+                              <td className="p-1">{clubName !== "Sem clube" ? <button onClick={() => openClub(clubName)} className="text-primary hover:underline">{clubName}</button> : clubName}</td>
+                              <td className="p-1 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (!confirm(`Excluir ${n70 || n00} do banco de atletas?`)) return;
+                                    update((d) => {
+                                      const db = ensureWorldDb(d);
+                                      db.athletes = db.athletes.filter((x) => x.id !== a.id);
+                                      persistWorldDb(db);
+                                    });
+                                  }}
+                                  className="rounded bg-destructive/15 px-1.5 py-0.5 text-destructive font-bold hover:bg-destructive/30"
+                                >
+                                  ✕
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
+
 
       {clubModal && (
         <ClubModal
