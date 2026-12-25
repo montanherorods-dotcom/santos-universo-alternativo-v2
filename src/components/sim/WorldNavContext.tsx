@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { playerAge, type Fixture, type Semester, type Sumula } from "@/sim/engine";
 import { useSim } from "@/sim/store";
-import { allKnownClubs, ensureWorldDb, persistWorldDb, saveGlobalSumula, sumulaForFixture } from "@/sim/worldDb";
+import { allKnownClubs, clubDivisionInState, clubLocationInfo, ensureWorldDb, persistWorldDb, saveGlobalSumula, sumulaForFixture } from "@/sim/worldDb";
 import { AthleteModal } from "./AthleteModal";
 import { ClubModal } from "./ClubModal";
 
@@ -113,6 +113,27 @@ export function WorldNavProvider({ children }: { children: ReactNode }) {
                 <>
                   <div className="flex flex-wrap gap-2">
                     <input className="field flex-1" placeholder="Buscar clube (Brasil ou Exterior)..." value={dirQuery} onChange={(e) => setDirQuery(e.target.value)} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const header = "Clube;Pais;Continente;Estado;Divisao";
+                        const rows = knownClubs.map((c) => {
+                          const loc = clubLocationInfo(c);
+                          const div = clubDivisionInState(s, c);
+                          return `${c};${loc.country};${loc.continent};${loc.state};${div}`;
+                        });
+                        const csv = "\uFEFF" + [header, ...rows].join("\n");
+                        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = `clubes-cadastrados-${s.season}.csv`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      }}
+                      className="btn text-xs"
+                    >
+                      Exportar Clubes (CSV)
+                    </button>
                     <button onClick={() => openClub("(Sem Clube)")} className="btn btn-gold text-xs">Atletas Sem Clube (Ano/Semestre)</button>
                   </div>
                   <div className="grid max-h-96 gap-1.5 overflow-y-auto sm:grid-cols-3 text-xs">
