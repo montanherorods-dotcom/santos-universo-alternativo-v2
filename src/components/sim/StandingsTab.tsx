@@ -135,7 +135,13 @@ export function StandingsTab() {
     const missing = officialList.filter((t) => !seen.has(t)).map((team) => ({ team, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, pts: 0 }));
     return [...base, ...missing].slice(0, 16);
   };
-  const spA3Rows: Row[] = view.stateTables?.["SP_A3"] ?? ensurePaulistaA3(view.participants).map((team) => ({ team, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, pts: 0 }));
+  const PAU_A3_2000 = [
+    "Noroeste", "EC Corinthians", "Jaboticabal", "Bandeirante", "Nacional-SP",
+    "Taubaté", "Ferroviária", "União Mogi", "Inter de Bebedouro", "São Bento",
+    "Garça", "Atlético Sorocaba", "XV de Jaú", "Olímpia", "Taquaritinga",
+    "Grêmio Mauaense",
+  ];
+  const spA3Rows: Row[] = view.stateTables?.["SP_A3"] ?? (view.season <= 2001 ? PAU_A3_2000 : ensurePaulistaA3(view.participants)).map((team) => ({ team, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, pts: 0 }));
 
   return (
     <div className="space-y-4">
