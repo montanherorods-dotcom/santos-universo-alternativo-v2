@@ -7,8 +7,6 @@ import { parseHistoricalGoalsCsv } from "@/sim/historicalGoals";
 import { buildSeason2000State } from "@/sim/season2000Reset";
 import { CalendarTab } from "@/components/sim/CalendarTab";
 import { StandingsTab } from "@/components/sim/StandingsTab";
-import { SquadTab } from "@/components/sim/SquadTab";
-import { TransfersTab } from "@/components/sim/TransfersTab";
 import { StatsTab } from "@/components/sim/StatsTab";
 import { SeasonTab } from "@/components/sim/SeasonTab";
 import { SetupPanel } from "@/components/sim/SetupPanel";
@@ -34,7 +32,7 @@ export const Route = createFileRoute("/")({
   ),
 });
 
-const TABS = ["Calendário & Jogos", "Classificação & Chaves", "Elenco Santos", "Transferências", "Estatísticas", "Virada de Temporada"];
+const TABS = ["Calendário & Jogos", "Classificação & Chaves", "Estatísticas", "Virada de Temporada"];
 
 function App() {
   const { s, update, replace } = useSim();
@@ -113,7 +111,7 @@ function App() {
         </nav>
       </header>
       <main className="mx-auto max-w-5xl px-4 py-6">
-        {!s.started && tab !== 2 && tab !== 3 ? <SetupPanel /> : [<CalendarTab key={0} />, <StandingsTab key={1} />, <SquadTab key={2} />, <TransfersTab key={3} />, <StatsTab key={4} />, <SeasonTab key={5} />][tab]}
+        {!s.started ? <SetupPanel /> : [<CalendarTab key={0} />, <StandingsTab key={1} />, <StatsTab key={2} />, <SeasonTab key={3} />][tab]}
       </main>
     </div>
   );
