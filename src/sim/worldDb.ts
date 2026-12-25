@@ -3,7 +3,7 @@ import { STATE_LEAGUES_2000, stateOf } from "./data";
 import { ensurePaulistaA3, ensureStateLeagues, ensureStateSecondDivisions } from "./estaduais";
 import { normalizeSumula, type Comp, type Fixture, type Player, type Sector, type Semester, type State, type Sumula } from "./engine";
 
-export type CmLine = "GK" | "D" | "DM" | "M" | "AM" | "A";
+export type CmLine = "GK" | "D" | "DM" | "M" | "AM" | "A" | "PL";
 export type CmSide = "D" | "E" | "C";
 export type RosterGroup = "G" | "LD" | "Z" | "LE" | "V" | "MC" | "M" | "A";
 
@@ -11,6 +11,7 @@ export interface WorldCareerSlot {
   year: number;
   semester: Semester;
   club: string;
+  number?: number;
   paralelo70s?: string;
   paralelo00s?: string;
   origin?: "" | "emp." | "VE";
@@ -51,7 +52,7 @@ export interface WorldTransferRow {
   name00s: string;
   position: string;
   otherClub: string;
-  kind: "definitivo" | "emp." | "VE" | "fim_emp";
+  kind: "definitivo" | "emp." | "VE" | "ret. emp." | "devolvido";
 }
 
 export interface WorldDbState {
@@ -100,7 +101,7 @@ export function formatCmPosition(lines: CmLine[], sides: CmSide[], fallback = ""
 export function sectorFromCmLines(lines: CmLine[]): Sector {
   if (lines.includes("GK")) return "G";
   if (lines.includes("D") || lines.includes("DM")) return "D";
-  if (lines.includes("A") || lines.includes("AM")) return "A";
+  if (lines.includes("A") || lines.includes("AM") || lines.includes("PL")) return "A";
   return "M";
 }
 
@@ -114,7 +115,7 @@ export function suggestRosterGroup(lines: CmLine[], sides: CmSide[]): RosterGrou
   if (lines.includes("DM")) return "V";
   if (lines.includes("AM")) return "M";
   if (lines.includes("M")) return "MC";
-  if (lines.includes("A")) return "A";
+  if (lines.includes("A") || lines.includes("PL")) return "A";
   return "MC";
 }
 
@@ -190,11 +191,35 @@ export function resolveOgolClub(s: State, rawName: string): { club: string | nul
   return { club: null, unmatched: clean };
 }
 
-export function clubLocationInfo(club: string): { country: string; state: string } {
+export function clubLocationInfo(club: string): { country: string; state: string; division: string } {
+  if (club === "(Sem Clube)") return { country: "—", state: "—", division: "Livre" };
   const fCode = foreignCountryOf(club);
-  if (fCode) return { country: FOREIGN_LEAGUE_MAP[fCode]?.name ?? fCode, state: "—" };
+  if (fCode) {
+    const spec = FOREIGN_LEAGUE_MAP[fCode];
+    const div = spec?.divA.includes(club) ? "1ª Divisão" : spec?.divB.includes(club) ? "2ª Divisão" : "Nacional";
+    return { country: spec?.name ?? fCode, state: "—", division: div };
+  }
   const uf = stateOf(club);
-  return { country: "Brasil", state: uf || "—" };
+  return { country: "Brasil", state: uf || "—", division: "Brasil" };
+}
+
+export function clubDivisionInState(s: State, club: string): string {
+  if (club === "(Sem Clube)") return "Livre";
+  if (s.participants.sa.includes(club)) return "Série A";
+  if (s.participants.sb.includes(club)) return "Série B";
+  if (s.participants.scReleg.includes(club) || s.participants.scReps.some((r) => r.team === club)) return "Série C";
+  const fCode = foreignCountryOf(club);
+  if (fCode) {
+    const spec = FOREIGN_LEAGUE_MAP[fCode];
+    if (spec?.divA.includes(club)) return "1ª Divisão";
+    if (spec?.divB.includes(club)) return "2ª Divisão";
+    return "Nacional";
+  }
+  const extP = s.participants as typeof s.participants & { stateSecondLeagues?: Record<string, string[]>; paulistaA3?: string[] };
+  if (extP.paulistaA3?.includes(club)) return "Estadual A3";
+  if (Object.values(extP.stateSecondLeagues ?? {}).some((list) => list.includes(club))) return "Estadual A2";
+  if (Object.values(s.participants.stateLeagues ?? {}).some((list) => list.includes(club)) || s.participants.pau.includes(club)) return "Estadual A1";
+  return "Outras / Estadual";
 }
 
 export function sumulaForFixture(s: State, fixtureId: string): Sumula | undefined {
@@ -211,12 +236,12 @@ export function saveGlobalSumula(s: State, fixtureId: string, sm: Sumula) {
 }
 
 export function clubSemesterRoster(s: State, club: string, year: number, semester: Semester): {
-  roster: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot; isLoanedIn: boolean; missingParallel: boolean }>;
+  roster: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot; isLoanedIn: boolean; missingParallel: boolean; signedFrom?: string }>;
   loanedOut: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot }>;
   transfers: WorldTransferRow[];
 } {
   const wdb = ensureWorldDb(s);
-  const roster: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot; isLoanedIn: boolean; missingParallel: boolean }> = [];
+  const roster: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot; isLoanedIn: boolean; missingParallel: boolean; signedFrom?: string }> = [];
   const loanedOut: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot }> = [];
   const transfers: WorldTransferRow[] = [];
 
@@ -229,7 +254,14 @@ export function clubSemesterRoster(s: State, club: string, year: number, semeste
     const prior = [...ath.career]
       .filter((c) => c.year < y || (c.year === y && c.semester < sem))
       .sort((a, b) => b.year - a.year || b.semester - a.semester)[0];
-    return prior ? { ...prior, year: y, semester: sem, origin: prior.origin === "emp." ? "emp." : "" } : undefined;
+    if (!prior || prior.club === "(Sem Clube)") return prior;
+    return {
+      ...prior,
+      year: y,
+      semester: sem,
+      origin: prior.origin === "emp." ? "emp." : "",
+      ...(prior.origin === "emp." && prior.parentClub ? { parentClub: prior.parentClub } : {}),
+    };
   };
 
   for (const ath of wdb.athletes) {
@@ -237,29 +269,52 @@ export function clubSemesterRoster(s: State, club: string, year: number, semeste
     const prev = slotAt(ath, prevYear, prevSem);
     const n70 = (cur?.paralelo70s ?? ath.name70s).trim();
     const n00 = (cur?.paralelo00s ?? ath.name00s).trim();
+    const p70 = (prev?.paralelo70s ?? ath.name70s).trim();
+    const p00 = (prev?.paralelo00s ?? ath.name00s).trim();
     const missingParallel = !n00;
 
     if (cur && cur.club === club) {
       const isLoanedIn = cur.origin === "emp." || Boolean(cur.parentClub && cur.parentClub !== club);
-      roster.push({ athlete: ath, slot: cur, isLoanedIn, missingParallel });
-      if (!prev || prev.club !== club) {
+      const isNewArrival = !prev || prev.club !== club;
+      const wasLoanedToPrev = Boolean(prev && prev.origin === "emp." && prev.parentClub === club);
+      const signedFrom = isNewArrival
+        ? (isLoanedIn ? (cur.parentClub || prev?.club || "") : wasLoanedToPrev ? prev!.club : (prev?.club && prev.club !== "(Sem Clube)" ? prev.club : ""))
+        : undefined;
+
+      roster.push({ athlete: ath, slot: cur, isLoanedIn, missingParallel, ...(signedFrom ? { signedFrom } : {}) });
+
+      if (isNewArrival && club !== "(Sem Clube)") {
         transfers.push({
           year, semester, direction: "in", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "",
-          position: ath.cmPosText || ath.sector, otherClub: cur.parentClub || prev?.club || "Base / Livre",
-          kind: cur.origin === "emp." ? "emp." : cur.origin === "VE" ? "VE" : "definitivo",
+          position: ath.cmPosText || ath.sector,
+          otherClub: isLoanedIn ? (cur.parentClub || prev?.club || "Base / Livre") : wasLoanedToPrev ? prev!.club : (prev?.club || "Base / Livre"),
+          kind: isLoanedIn ? "emp." : wasLoanedToPrev ? "ret. emp." : cur.origin === "VE" ? "VE" : "definitivo",
         });
       }
     }
+
     if (cur && cur.parentClub === club && cur.club !== club) {
       loanedOut.push({ athlete: ath, slot: cur });
+      if (prev && prev.origin === "emp." && prev.parentClub === club && prev.club !== cur.club) {
+        transfers.push({
+          year, semester, direction: "in", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "",
+          position: ath.cmPosText || ath.sector, otherClub: prev.club, kind: "ret. emp.",
+        });
+        transfers.push({
+          year, semester, direction: "out", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "",
+          position: ath.cmPosText || ath.sector, otherClub: cur.club, kind: "emp.",
+        });
+      }
     }
-    if (prev && prev.club === club && (!cur || cur.club !== club)) {
-      const p70 = (prev.paralelo70s ?? ath.name70s).trim();
-      const p00 = (prev.paralelo00s ?? ath.name00s).trim();
+
+    if (prev && prev.club === club && (!cur || cur.club !== club) && club !== "(Sem Clube)") {
+      const wasLoanedHere = prev.origin === "emp." && Boolean(prev.parentClub);
+      const returnedToOwner = wasLoanedHere && (cur?.club === prev.parentClub || cur?.parentClub === prev.parentClub);
       transfers.push({
         year, semester, direction: "out", athleteId: ath.id, name70s: p70 || "—", name00s: p00 || "",
-        position: ath.cmPosText || ath.sector, otherClub: cur?.club || "Sem clube / Fim contrato",
-        kind: cur?.origin === "emp." ? "emp." : prev.parentClub ? "fim_emp" : "definitivo",
+        position: ath.cmPosText || ath.sector,
+        otherClub: returnedToOwner ? prev.parentClub! : (cur?.club || "(Sem Clube)"),
+        kind: returnedToOwner ? "devolvido" : cur?.origin === "emp." ? "emp." : "definitivo",
       });
     }
   }
