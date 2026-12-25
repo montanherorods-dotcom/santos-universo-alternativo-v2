@@ -54,6 +54,26 @@ export const FOREIGN_LEAGUES_2007: ForeignLeagueSpec[] = [
     divA: ["Toluca", "Cruz Azul", "Pachuca", "Atlas", "América-MEX", "Chivas Guadalajara", "Santos Laguna", "Morelia", "Necaxa", "Pumas UNAM", "Monterrey", "Tigres UANL", "Puebla", "Tecos UAG", "Atlante", "León"],
     divB: ["Celaya", "Toros Neza", "Irapuato", "San Luis", "Veracruz", "Correcaminos", "Zacatepec", "La Piedad", "Dorados", "Querétaro", "Tijuana", "Cobras", "Tampico Madero", "Durango", "Aguascalientes", "Mérida"],
   },
+    {
+    code: "KSA", name: "Arábia Saudita", iso: "SA", region: "AFC", detailed: false,
+    divA: ["Al-Hilal", "Al-Ittihad", "Al-Nassr", "Al-Ahli-KSA", "Al-Shabab-KSA", "Al-Ettifaq", "Al-Qadsiah", "Al-Riyadh", "Al-Tai", "Al-Wehda-KSA", "Al-Raed", "Al-Taawoun", "Al-Fateh", "Al-Faisaly", "Abha", "Najran"],
+    divB: ["Al-Khaleej", "Al-Hazem", "Hajer", "Al-Ansar", "Al-Shoalah", "Al-Nahda", "Al-Batin", "Al-Orobah", "Damac", "Al-Fayha", "Ohod", "Al-Kawkab", "Al-Jabalain", "Al-Jeel", "Al-Adalah", "Al-Watani"],
+  },
+  {
+    code: "USA", name: "Estados Unidos", iso: "US", region: "CONCACAF", detailed: false,
+    divA: ["LA Galaxy", "DC United", "Chicago Fire", "Columbus Crew", "Kansas City Wizards", "Tampa Bay Mutiny", "MetroStars", "Dallas Burn", "Colorado Rapids", "San Jose Earthquakes", "New England Revolution", "Miami Fusion", "Seattle Sounders", "Portland Timbers", "Real Salt Lake", "Houston Dynamo"],
+    divB: ["Rochester Rhinos", "Charleston Battery", "Richmond Kickers", "Minnesota Thunder", "Pittsburgh Riverhounds", "Atlanta Silverbacks", "Vancouver Whitecaps", "Montreal Impact", "Toronto Lynx", "El Paso Patriots", "San Diego Flash", "Orange County Zodiac", "Indiana Blast", "Milwaukee Rampage", "Hershey Wildcats", "Long Island Rough Riders"],
+  },
+  {
+    code: "UAE", name: "Emirados Árabes", iso: "AE", region: "AFC", detailed: false,
+    divA: ["Al-Ain", "Al-Wahda-UAE", "Al-Ahli-UAE", "Al-Wasl", "Al-Nasr-UAE", "Al-Jazira", "Al-Sharjah", "Al-Shabab-UAE", "Baniyas", "Al-Shaab", "Emirates Club", "Ajman", "Al-Dhafra", "Kalba", "Al-Khaleej-UAE", "Fujairah"],
+    divB: ["Dibba Al-Hisn", "Al-Urooba", "Hatta", "Al-Rams", "Masafi", "Al-Dhaid", "Al-Hamriyah", "Al-Taawon-UAE", "Ras Al-Khaimah", "Al-Jazira Al-Hamra", "Dibba Al-Fujairah", "Al-Arabi-UAE", "Baynounah", "City FC-UAE", "Gulf United", "Fursan Hispania"],
+  },
+  {
+    code: "QAT", name: "Catar", iso: "QA", region: "AFC", detailed: false,
+    divA: ["Al-Sadd", "Al-Rayyan", "Al-Arabi-QAT", "Al-Gharafa", "Al-Wakrah", "Qatar SC", "Al-Khor", "Al-Ahli-QAT", "Umm Salal", "Al-Sailiya", "Al-Shamal", "Al-Kharaitiyat", "Al-Shahania", "Mesaimeer", "Al-Markhiya", "Muaither"],
+    divB: ["Lusail", "Al-Bidda", "Al-Waab", "Al-Mesaimeer B", "Al-Jazeera-QAT", "Al-Nasr-QAT", "Al-Hilal-QAT", "Al-Ittihad-QAT", "Al-Duhail", "El Jaish", "Lekhwiya", "Al-Qadsia-QAT", "Al-Shabab-QAT", "Al-Wehda-QAT", "Al-Minaa-QAT", "Al-Sulaibikhat"],
+  },
   {
     code: "URU", name: "Uruguai", iso: "UY", region: "CONMEBOL", detailed: false,
     divA: ["Nacional-URU", "Peñarol", "Defensor", "Danubio", "Montevideo Wanderers", "River Plate-URU", "Liverpool-URU", "Bella Vista", "Rampla Juniors", "Cerro", "Central Español", "Miramar Misiones", "Tacuarembó", "Progreso", "Rocha", "Fénix"],
