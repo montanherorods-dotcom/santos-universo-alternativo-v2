@@ -280,7 +280,7 @@ const COUNTRY_TIER_RATING: Record<string, [number, number]> = {
   PAR: t2(74, 53), ECU: t2(75, 53), PER: t2(70, 50), JPN: t2(73, 55), KOR: t2(72, 53),
   BUL: t2(70, 50), NOR: t2(71, 51), AUT: t2(71, 51), SRB: t2(72, 51), POL: t2(70, 50),
   DEN: t2(71, 51), ISR: t2(69, 49), HUN: t2(67, 48), BOL: t2(67, 48), VEN: t2(66, 47),
-  MEX: t2(79, 58),
+  MEX: t2(79, 58), KSA: t2(73, 52), USA: t2(73, 52), UAE: t2(71, 50), QAT: t2(70, 49),
 };
 
 /** Ajustes individuais para clubes de camisa/elenco acima da posição na lista de 2007. */
