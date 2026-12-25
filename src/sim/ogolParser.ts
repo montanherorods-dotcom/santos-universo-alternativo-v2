@@ -268,7 +268,7 @@ export function parseOgolAthleteHtml(s: State, html: string, targetYear: number,
     name, birthYear, country,
     cmLines: cm.lines, cmSides: cm.sides, cmPosText: cm.text,
     career: [...bySem.values()]
-      .filter((r) => r.year >= 2000)
+      .filter((r) => r.year >= 1999)
       .sort((a, b) => b.year - a.year || b.semester - a.semester),
     unmatchedClubs: [...unmatchedSet],
   };
@@ -276,7 +276,7 @@ export function parseOgolAthleteHtml(s: State, html: string, targetYear: number,
 
 export function careerRowsToWorldSlots(rows: ParsedCareerRow[], name70s: string, name00s: string): WorldCareerSlot[] {
   return rows
-    .filter((r) => Boolean(r.matchedClub) && r.year >= 2000)
+    .filter((r) => Boolean(r.matchedClub) && r.year >= 1999)
     .map((r) => ({
       year: r.year,
       semester: r.semester,
