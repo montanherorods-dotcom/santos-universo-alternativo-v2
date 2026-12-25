@@ -114,17 +114,11 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
             db.athletes.push(ath);
           } else {
             if (oid && !ath.ogolId) ath.ogolId = oid;
-            ath.sector = sectorFromCmLines(p.cmLines);
-            ath.cmLines = p.cmLines;
-            ath.cmSides = p.cmSides;
-            ath.cmPosText = p.cmPosText;
-            if (p.birthYear && p.birthYear !== year - 24) ath.birthYear = p.birthYear;
           }
           if (oid) db.ogolAthleteMap[oid] = ath.id;
           const idx = ath.career.findIndex((c) => c.year === year && c.semester === semester);
-          // Se você já vinculou o atleta manualmente a outro clube neste semestre (ex.: Mendonça -> Flamengo em 2009), não sobrescreve
           if (idx >= 0 && ath.career[idx]!.club !== club) continue;
-          const slot = { year, semester, club, paralelo70s: ath.name70s, paralelo00s: ath.name00s, origin: p.isLoaned ? ("emp." as const) : ("" as const), j: 0, g: 0 };
+          const slot = { year, semester, club, number: p.number || ath.number, paralelo70s: ath.name70s, paralelo00s: ath.name00s, origin: p.isLoaned ? ("emp." as const) : ("" as const), j: 0, g: 0 };
           if (idx >= 0) ath.career[idx] = { ...ath.career[idx]!, ...slot };
           else ath.career.push(slot);
         }
@@ -155,7 +149,7 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
       .sort((a, b) => {
         const ageA = playerAge(a.athlete.birthYear, year, semester);
         const ageB = playerAge(b.athlete.birthYear, year, semester);
-        if (sortCol === "number") return (a.athlete.number - b.athlete.number) * sortDir;
+        if (sortCol === "number") return ((a.slot.number ?? a.athlete.number) - (b.slot.number ?? b.athlete.number)) * sortDir;
         if (sortCol === "age") return (ageA - ageB) * sortDir;
         if (sortCol === "name70s") return (a.slot.paralelo70s ?? a.athlete.name70s).localeCompare(b.slot.paralelo70s ?? b.athlete.name70s) * sortDir;
         if (sortCol === "name00s") return (a.slot.paralelo00s ?? a.athlete.name00s).localeCompare(b.slot.paralelo00s ?? b.athlete.name00s) * sortDir;
@@ -338,19 +332,28 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
                         </tr>
                       </thead>
                       <tbody>
-                        {rows.map(({ athlete, slot, isLoanedIn, missingParallel }) => {
+                        {rows.map(({ athlete, slot, isLoanedIn, missingParallel, signedFrom }) => {
                           const n70 = slot.paralelo70s ?? athlete.name70s;
                           const n00 = slot.paralelo00s ?? athlete.name00s;
+                          const shirtNum = slot.number ?? athlete.number;
                           const nameColor = isLoanedIn ? "text-blue-400 font-bold" : missingParallel ? "text-red-500 font-bold" : "text-foreground font-semibold";
                           return (
                             <tr key={athlete.id} className="border-b border-border/40 hover:bg-muted/30">
-                              <td className="p-1 font-mono">{athlete.number}</td>
+                              <td className="p-1 font-mono">{shirtNum}</td>
                               <td className="p-1"><button onClick={() => onOpenAthlete(athlete.id, year, semester)} className={`underline-offset-2 hover:underline text-left ${nameColor}`}>{n70 || "—"}</button></td>
                               <td className="p-1"><button onClick={() => onOpenAthlete(athlete.id, year, semester)} className="hover:underline text-left">{n00 || "—"}</button></td>
                               <td className="p-1">{playerAge(athlete.birthYear, year, semester)}</td>
                               <td className="p-1 font-mono">{athlete.cmPosText}</td>
                               <td className="p-1">{athlete.country}</td>
-                              <td className="p-1">{slot.origin || "—"}{slot.parentClub && <> (<button onClick={() => onOpenClub(slot.parentClub!, year, semester)} className="text-primary underline">{slot.parentClub}</button>)</>}</td>
+                              <td className="p-1">
+                                {slot.origin === "emp." ? (
+                                  <>emp.{slot.parentClub && <> (<button onClick={() => onOpenClub(slot.parentClub!, year, semester)} className="text-primary underline">{slot.parentClub}</button>)</>}</>
+                                ) : signedFrom ? (
+                                  <button onClick={() => onOpenClub(signedFrom, year, semester)} className="text-primary hover:underline">{signedFrom}</button>
+                                ) : (
+                                  slot.origin || "—"
+                                )}
+                              </td>
                               <td className="p-1 text-center">
                                 <button
                                   type="button"
