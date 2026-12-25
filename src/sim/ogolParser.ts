@@ -220,12 +220,15 @@ export function parseOgolAthleteHtml(s: State, html: string, targetYear: number,
       baseYr = Number(yrMatch[1]);
       lastBaseYear = baseYr;
       lastSubIdx = 0;
-      semester = 1;
+      // No Ogol a tabela é decrescente: se houver 2 clubes no mesmo ano, o de cima é o 2º semestre e o de baixo é o 1º semestre
+      const nextTr = tr.nextElementSibling;
+      const nextHasNoYear = Boolean(nextTr && nextTr.querySelector("a[href*='equipe'], a[href*='/clube']") && !/^(19\d{2}|20\d{2})/.test((nextTr.querySelector("td")?.textContent ?? "").trim()));
+      semester = yrMatch[2] || nextHasNoYear ? 2 : 1;
       clubColIdx = yrCellIdx + 1;
     } else if (lastBaseYear !== null && tr.querySelector("a[href*='equipe'], a[href*='/clube']")) {
       baseYr = lastBaseYear;
       lastSubIdx++;
-      semester = 2;
+      semester = 1;
       clubColIdx = cells.findIndex((c) => c.length >= 2 && !/^\d+$/.test(c) && c !== "-");
       if (clubColIdx < 0) return;
     } else {
