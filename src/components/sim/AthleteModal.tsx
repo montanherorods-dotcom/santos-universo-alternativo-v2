@@ -6,11 +6,11 @@ import {
 } from "@/sim/ogolParser";
 import { useSim } from "@/sim/store";
 import {
-  allKnownClubs, ensureWorldDb, formatCmPosition, persistWorldDb, rosterGroupOf, suggestRosterGroup,
+  allKnownClubs, clubDivisionInState, clubLocationInfo, ensureWorldDb, formatCmPosition, persistWorldDb, rosterGroupOf, suggestRosterGroup,
   type CmLine, type CmSide, type RosterGroup, type WorldAthlete, type WorldCareerSlot,
 } from "@/sim/worldDb";
 
-const LINES: CmLine[] = ["GK", "D", "DM", "M", "AM", "A"];
+const LINES: CmLine[] = ["GK", "D", "DM", "M", "AM", "A", "PL"];
 const SIDES: CmSide[] = ["D", "E", "C"];
 const ROSTER_GROUPS: RosterGroup[] = ["G", "LD", "Z", "LE", "V", "MC", "M", "A"];
 
@@ -26,14 +26,16 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
   const { s, update } = useSim();
   const wdb = ensureWorldDb(s);
   const existing = wdb.athletes.find((a) => a.id === athleteId);
-  const clubs = useMemo(() => allKnownClubs(s), [s]);
+  const clubs = useMemo(() => ["(Sem Clube)", ...allKnownClubs(s)], [s]);
+  const [clubPicker, setClubPicker] = useState<{ rowIdx: number; field: "club" | "parentClub"; query: string; country: string; state: string; division: string } | null>(null);
 
   const refYear = initialYear ?? s.season;
   const refSem: Semester = initialSemester ?? (s.revealed >= 27 ? 2 : 1);
+  const initialRefSlot = existing?.career.find((c) => c.year === refYear && c.semester === refSem);
 
   const [name70s, setName70s] = useState(existing?.name70s ?? "");
   const [name00s, setName00s] = useState(existing?.name00s ?? "");
-  const [number, setNumber] = useState(existing?.number ?? 10);
+  const [number, setNumber] = useState(initialRefSlot?.number ?? existing?.number ?? 10);
   const [birthYear, setBirthYear] = useState(existing?.birthYear ?? refYear - 23);
   const [country, setCountry] = useState(existing?.country ?? "Brasil");  const [cmLines, setCmLines] = useState<CmLine[]>(existing?.cmLines ?? ["M"]);
   const [cmSides, setCmSides] = useState<CmSide[]>(existing?.cmSides ?? ["C"]);
@@ -245,7 +247,19 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
               }}
             />
           </label>
-          <label className="space-y-1"><span className="font-semibold">Numeração</span><input type="number" className="field" value={number} onChange={(e) => setNumber(Number(e.target.value) || 0)} /></label>
+          <label className="space-y-1">
+            <span className="font-semibold">Numeração ({refYear}/{refSem}º)</span>
+            <input
+              type="number"
+              className="field"
+              value={number}
+              onChange={(e) => {
+                const n = Number(e.target.value) || 0;
+                setNumber(n);
+                setCareer((prev) => prev.map((r) => (r.year === refYear && r.semester === refSem ? { ...r, number: n } : r)));
+              }}
+            />
+          </label>
           <label className="space-y-1"><span className="font-semibold">Ano Nascimento (+30)</span><input type="number" className="field" value={birthYear} onChange={(e) => setBirthYear(Number(e.target.value) || 1980)} /></label>
           <label className="space-y-1"><span className="font-semibold">País Nascimento</span><input className="field" value={country} onChange={(e) => setCountry(e.target.value)} /></label>
           <div className="space-y-1">
@@ -276,14 +290,21 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-[11px]">
-              <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="p-1 text-center">✕</th><th className="p-1">Ano</th><th className="p-1">Sem</th><th className="p-1">Clube</th><th className="p-1">Origem</th><th className="p-1">Clube Origem</th><th className="p-1">Paralelo 70s</th><th className="p-1">Paralelo 00s</th><th className="p-1">J</th><th className="p-1">G</th></tr></thead>
+              <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="p-1 text-center">✕</th><th className="p-1">Ano</th><th className="p-1">Sem</th><th className="p-1">Nº</th><th className="p-1">Clube</th><th className="p-1">Origem</th><th className="p-1">Clube Origem</th><th className="p-1">Paralelo 70s</th><th className="p-1">Paralelo 00s</th><th className="p-1">J</th><th className="p-1">G</th></tr></thead>
               <tbody>
                 {career.map((row, idx) => (
                   <tr key={idx} className="border-b border-border/50">
                     <td className="p-1 text-center"><button type="button" title="Remover semestre" onClick={() => setCareer((p) => p.filter((_, i) => i !== idx))} className="rounded bg-destructive/15 px-1.5 py-0.5 text-destructive font-bold hover:bg-destructive/30">✕</button></td>
-                    <td className="p-1"><input type="number" min={2000} className="field w-16 py-0.5 px-1 text-center text-[11px]" value={row.year} onChange={(e) => updateSlot(idx, { year: Number(e.target.value) })} /></td>
+                    <td className="p-1"><input type="number" min={1999} className="field w-15 py-0.5 px-1 text-center text-[11px]" value={row.year} onChange={(e) => updateSlot(idx, { year: Number(e.target.value) })} /></td>
                     <td className="p-1"><select className="field w-12 py-0.5 px-1 text-[11px]" value={row.semester} onChange={(e) => updateSlot(idx, { semester: Number(e.target.value) as Semester })}><option value={1}>1º</option><option value={2}>2º</option></select></td>
-                    <td className="p-1"><div className="flex items-center gap-0.5"><select className="field w-32 py-0.5 px-1 text-[11px]" value={row.club} onChange={(e) => updateSlot(idx, { club: e.target.value })}>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select>{row.club && <button type="button" title="Abrir página do clube" onClick={() => onOpenClub(row.club, row.year, row.semester)} className="text-gold-deep underline font-bold">↗</button>}</div></td>
+                    <td className="p-1"><input type="number" className="field w-11 py-0.5 px-1 text-center text-[11px]" value={row.number ?? number} onChange={(e) => updateSlot(idx, { number: Number(e.target.value) || 0 })} /></td>
+                    <td className="p-1">
+                      <div className="flex items-center gap-0.5">
+                        <select className="field w-32 py-0.5 px-1 text-[11px]" value={row.club} onChange={(e) => updateSlot(idx, { club: e.target.value })}>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+                        <button type="button" title="Pesquisa avançada de clube (País / Estado / Divisão)" onClick={() => setClubPicker({ rowIdx: idx, field: "club", query: "", country: "ALL", state: "ALL", division: "ALL" })} className="px-1 text-[11px] text-primary font-bold">🔍</button>
+                        {row.club && row.club !== "(Sem Clube)" && <button type="button" title="Abrir página do clube" onClick={() => onOpenClub(row.club, row.year, row.semester)} className="text-gold-deep underline font-bold">↗</button>}
+                      </div>
+                    </td>
                     <td className="p-1"><select className="field w-16 py-0.5 px-1 text-[11px]" value={row.origin ?? ""} onChange={(e) => updateSlot(idx, { origin: e.target.value as "" | "emp." | "VE" })}><option value="">Normal</option><option value="emp.">emp.</option><option value="VE">VE</option></select></td>
                     <td className="p-1">{row.origin === "emp." ? <div className="flex items-center gap-0.5"><select className="field w-28 py-0.5 px-1 text-[11px]" value={row.parentClub ?? ""} onChange={(e) => updateSlot(idx, { parentClub: e.target.value })}><option value="">—</option>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select>{row.parentClub && <button type="button" title="Ir para emprestados" onClick={() => onOpenClub(row.parentClub!, row.year, row.semester, "ELENCO")} className="text-primary underline font-bold">↗</button>}</div> : <span className="text-muted-foreground">—</span>}</td>
                     <td className="p-1"><input className="field w-24 py-0.5 px-1 text-[11px]" value={row.paralelo70s ?? name70s} onChange={(e) => updateSlot(idx, { paralelo70s: e.target.value })} /></td>
@@ -296,6 +317,63 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
             </table>
           </div>
         </section>
+
+        {clubPicker && (() => {
+          const enriched = clubs.map((c) => {
+            const loc = clubLocationInfo(c);
+            const div = clubDivisionInState(s, c);
+            return { name: c, country: loc.country, state: loc.state, division: div };
+          });
+          const countries = [...new Set(enriched.map((x) => x.country))].sort();
+          const states = [...new Set(enriched.filter((x) => clubPicker.country === "ALL" || x.country === clubPicker.country).map((x) => x.state))].sort();
+          const divisions = [...new Set(enriched.map((x) => x.division))].sort();
+          const filtered = enriched.filter((x) => {
+            if (clubPicker.query && !x.name.toLowerCase().includes(clubPicker.query.toLowerCase())) return false;
+            if (clubPicker.country !== "ALL" && x.country !== clubPicker.country) return false;
+            if (clubPicker.state !== "ALL" && x.state !== clubPicker.state) return false;
+            if (clubPicker.division !== "ALL" && x.division !== clubPicker.division) return false;
+            return true;
+          });
+          return (
+            <div className="rounded border border-gold-deep bg-muted/40 p-3 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-bold uppercase text-gold-deep">Pesquisa Avançada de Clubes</span>
+                <button type="button" onClick={() => setClubPicker(null)} className="btn py-0.5 text-xs">Fechar Busca</button>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-4">
+                <input className="field py-1" placeholder="Nome do clube..." value={clubPicker.query} onChange={(e) => setClubPicker({ ...clubPicker, query: e.target.value })} />
+                <select className="field py-1" value={clubPicker.country} onChange={(e) => setClubPicker({ ...clubPicker, country: e.target.value, state: "ALL" })}>
+                  <option value="ALL">Todos os Países</option>
+                  {countries.map((ct) => <option key={ct} value={ct}>{ct}</option>)}
+                </select>
+                <select className="field py-1" value={clubPicker.state} onChange={(e) => setClubPicker({ ...clubPicker, state: e.target.value })}>
+                  <option value="ALL">Todos Estados (UF)</option>
+                  {states.map((st) => <option key={st} value={st}>{st}</option>)}
+                </select>
+                <select className="field py-1" value={clubPicker.division} onChange={(e) => setClubPicker({ ...clubPicker, division: e.target.value })}>
+                  <option value="ALL">Todas Divisões</option>
+                  {divisions.map((dv) => <option key={dv} value={dv}>{dv}</option>)}
+                </select>
+              </div>
+              <div className="grid max-h-40 gap-1 overflow-y-auto sm:grid-cols-3">
+                {filtered.slice(0, 90).map((item) => (
+                  <button
+                    key={item.name}
+                    type="button"
+                    onClick={() => {
+                      updateSlot(clubPicker.rowIdx, { [clubPicker.field]: item.name });
+                      setClubPicker(null);
+                    }}
+                    className="rounded border border-border/60 px-2 py-1 text-left hover:bg-muted"
+                  >
+                    <div className="font-semibold">{item.name}</div>
+                    <div className="text-[10px] text-muted-foreground">{item.country} · {item.state} · {item.division}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="flex justify-end gap-2 border-t border-border pt-3">
           <button onClick={onClose} className="btn text-xs">Cancelar</button>
