@@ -81,6 +81,7 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
       setUnmatched(missing);
       const slots = careerRowsToWorldSlots(parsed.career, next70, next00);
       if (slots.length > 0) setCareer(slots);
+      if (ogolUrl.trim().length > 300) setOgolUrl("");
     } catch (e) {
       setOgolError(e instanceof Error ? e.message : "Falha ao ler link do Ogol.");
     } finally {
@@ -104,7 +105,7 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
           paralelo70s: name70s, paralelo00s: name00s,
           origin: r.isLoan ? "emp." : "",
           ...(r.isLoan && parent ? { parentClub: parent } : {}),
-          j: r.j, g: r.g,
+          j: 0, g: 0,
         });
       }
     }
@@ -159,7 +160,7 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
         name70s: name70s.trim(), name00s: name00s.trim(),
         number, birthYear, country: country.trim() || "Brasil",
         sector, rosterGroup, cmLines, cmSides, cmPosText,
-        ...(ogolUrl.trim() ? { ogolUrl: ogolUrl.trim() } : {}),
+        ...(ogolUrl.trim() && ogolUrl.trim().length <= 300 ? { ogolUrl: ogolUrl.trim() } : {}),
         career: cleanCareer,
       };
       const idx = db.athletes.findIndex((a) => a.id === athleteId);
@@ -306,7 +307,7 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
                       </div>
                     </td>
                     <td className="p-1"><select className="field w-16 py-0.5 px-1 text-[11px]" value={row.origin ?? ""} onChange={(e) => updateSlot(idx, { origin: e.target.value as "" | "emp." | "VE" })}><option value="">Normal</option><option value="emp.">emp.</option><option value="VE">VE</option></select></td>
-                    <td className="p-1">{row.origin === "emp." ? <div className="flex items-center gap-0.5"><select className="field w-28 py-0.5 px-1 text-[11px]" value={row.parentClub ?? ""} onChange={(e) => updateSlot(idx, { parentClub: e.target.value })}><option value="">—</option>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select>{row.parentClub && <button type="button" title="Ir para emprestados" onClick={() => onOpenClub(row.parentClub!, row.year, row.semester, "ELENCO")} className="text-primary underline font-bold">↗</button>}</div> : <span className="text-muted-foreground">—</span>}</td>
+                    <td className="p-1">{row.origin === "emp." ? <div className="flex items-center gap-0.5"><select className="field w-28 py-0.5 px-1 text-[11px]" value={row.parentClub ?? ""} onChange={(e) => updateSlot(idx, { parentClub: e.target.value })}><option value="">—</option>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select><button type="button" title="Pesquisa avançada de clube origem" onClick={() => setClubPicker({ rowIdx: idx, field: "parentClub", query: "", country: "ALL", state: "ALL", division: "ALL" })} className="px-1 text-[11px] text-primary font-bold">🔍</button>{row.parentClub && <button type="button" title="Ir para emprestados" onClick={() => onOpenClub(row.parentClub!, row.year, row.semester, "ELENCO")} className="text-primary underline font-bold">↗</button>}</div> : <span className="text-muted-foreground">—</span>}</td>
                     <td className="p-1"><input className="field w-24 py-0.5 px-1 text-[11px]" value={row.paralelo70s ?? name70s} onChange={(e) => updateSlot(idx, { paralelo70s: e.target.value })} /></td>
                     <td className="p-1"><input className="field w-24 py-0.5 px-1 text-[11px]" value={row.paralelo00s ?? name00s} onChange={(e) => updateSlot(idx, { paralelo00s: e.target.value })} /></td>
                     <td className="p-1"><input type="number" className="field w-11 py-0.5 px-1 text-center text-[11px]" value={row.j ?? 0} onChange={(e) => updateSlot(idx, { j: Number(e.target.value) })} /></td>
@@ -335,11 +336,12 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
             return true;
           });
           return (
-            <div className="rounded border border-gold-deep bg-muted/40 p-3 space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-bold uppercase text-gold-deep">Pesquisa Avançada de Clubes</span>
-                <button type="button" onClick={() => setClubPicker(null)} className="btn py-0.5 text-xs">Fechar Busca</button>
-              </div>
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4" onClick={() => setClubPicker(null)}>
+              <div className="panel max-h-[85vh] w-full max-w-3xl overflow-y-auto border-2 border-gold-deep p-4 space-y-3 text-xs" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between border-b border-border pb-2">
+                  <span className="font-bold uppercase text-gold-deep">Pesquisa Avançada de Clubes (País · Estado · Divisão)</span>
+                  <button type="button" onClick={() => setClubPicker(null)} className="btn py-1 text-xs">Fechar Busca</button>
+                </div>
               <div className="grid gap-2 sm:grid-cols-4">
                 <input className="field py-1" placeholder="Nome do clube..." value={clubPicker.query} onChange={(e) => setClubPicker({ ...clubPicker, query: e.target.value })} />
                 <select className="field py-1" value={clubPicker.country} onChange={(e) => setClubPicker({ ...clubPicker, country: e.target.value, state: "ALL" })}>
@@ -370,6 +372,7 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
                     <div className="text-[10px] text-muted-foreground">{item.country} · {item.state} · {item.division}</div>
                   </button>
                 ))}
+              </div>
               </div>
             </div>
           );
