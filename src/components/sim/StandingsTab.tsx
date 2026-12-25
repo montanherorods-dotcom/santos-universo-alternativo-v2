@@ -117,9 +117,19 @@ export function StandingsTab() {
   const hasStateGames = view.fixtures.some((f) => f.comp === "EST");
   const estChamp = c === "EST" ? stateChampion(view, uf) : null;
   const customA2 = (view.participants as typeof view.participants & { stateSecondLeagues?: Record<string, string[]> }).stateSecondLeagues;
+  const PAU_A2_2000 = [
+    "Inter de Limeira", "Matonense", "Portuguesa Santista", "Araçatuba", "Ituano", "São José",
+    "América-SP", "Paulista", "Santo André", "Mirassol", "Francana", "Comercial",
+    "Sãocarlense", "Paraguaçuense", "Rio Preto", "Oeste",
+  ];
   const secondDivs = ensureStateSecondDivisions(view.participants);
   const a2RowsFor = (code: string): Row[] => {
-    const officialList = customA2?.[code]?.length === 16 ? customA2[code]! : (secondDivs[code] ?? []);
+    const officialList =
+      customA2?.[code]?.length === 16
+        ? customA2[code]!
+        : code === "SP" && view.season <= 2001
+          ? PAU_A2_2000
+          : (secondDivs[code] ?? []);
     const base = view.stateTables?.[`${code}_A2`] ?? [];
     const seen = new Set(base.map((r) => r.team));
     const missing = officialList.filter((t) => !seen.has(t)).map((team) => ({ team, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, pts: 0 }));
