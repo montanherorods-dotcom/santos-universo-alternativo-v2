@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { playerAge, type Fixture, type Semester, type Sumula } from "@/sim/engine";
 import { useSim } from "@/sim/store";
 import { allKnownClubs, ensureWorldDb, persistWorldDb, saveGlobalSumula, sumulaForFixture } from "@/sim/worldDb";
@@ -35,16 +35,17 @@ export function WorldNavProvider({ children }: { children: ReactNode }) {
   };
   const openGlobalSumula = (fixture: Fixture) => setSumulaFixture(fixture);
   const openDirectory = () => setDirOpen(true);
+  const knownClubs = useMemo(() => allKnownClubs(s), [s.season, s.participants.sa.length, s.participants.sb.length]);
+  const knownClubsSet = useMemo(() => new Set(knownClubs), [knownClubs]);
 
   const handleGlobalClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     if (target.closest("input, select, a, textarea, [role='dialog']")) return;
     const btn = target.closest("button");
-    const rawText = (btn ? target.textContent : target.textContent) ?? "";
+    const rawText = target.textContent ?? "";
     const text = rawText.replace(/^\d+º\s*/, "").trim();
     if (!text || text.length < 3 || text.length > 36) return;
-    const clubs = allKnownClubs(s);
-    if (clubs.includes(text)) {
+    if (knownClubsSet.has(text)) {
       if (btn) e.stopPropagation();
       openClub(text);
     }
@@ -110,9 +111,12 @@ export function WorldNavProvider({ children }: { children: ReactNode }) {
 
               {dirTab === "CLUBES" ? (
                 <>
-                  <input className="field" placeholder="Buscar clube (Brasil ou Exterior)..." value={dirQuery} onChange={(e) => setDirQuery(e.target.value)} />
+                  <div className="flex flex-wrap gap-2">
+                    <input className="field flex-1" placeholder="Buscar clube (Brasil ou Exterior)..." value={dirQuery} onChange={(e) => setDirQuery(e.target.value)} />
+                    <button onClick={() => openClub("(Sem Clube)")} className="btn btn-gold text-xs">Atletas Sem Clube (Ano/Semestre)</button>
+                  </div>
                   <div className="grid max-h-96 gap-1.5 overflow-y-auto sm:grid-cols-3 text-xs">
-                    {allKnownClubs(s)
+                    {knownClubs
                       .filter((c) => c.toLowerCase().includes(dirQuery.trim().toLowerCase()))
                       .slice(0, 120)
                       .map((c) => (
