@@ -160,19 +160,92 @@ export function ensureWorldDb(s: State): WorldDbState {
   }
   return ext.worldDb;
 }
+const CANONICAL_CLUB_MAP: Record<string, string> = {
+  "Atlético-MG": "Atlético Mineiro",
+  "Atlético MG": "Atlético Mineiro",
+  "Atlético-PR": "Atlético Paranaense",
+  "Atlético PR": "Atlético Paranaense",
+  "Atlético-GO": "Atlético Goianiense",
+  "Atlético GO": "Atlético Goianiense",
+  "América-MG": "América Mineiro",
+  "América MG": "América Mineiro",
+  "Botafogo-RJ": "Botafogo",
+  "Vila Nova-GO": "Vila Nova",
+  "Desportiva-ES": "Desportiva Ferroviária",
+  "Brasil de Pelotas": "GE Brasil",
+  "Sampaio Corrêa-MA": "Sampaio Corrêa",
+  "Caxias-RS": "Caxias",
+  "Serra-ES": "Serra",
+  "Sergipe-SE": "Sergipe",
+  "Potiguar Mossoró-RN": "Potiguar",
+  "Potiguar-RN": "Potiguar",
+  "Itabaiana-SE": "Itabaiana",
+  "Ríver-PI": "River-PI",
+  "Etti Jundiaí": "Paulista",
+  "Bragantino-SP": "Bragantino",
+  "ABC-RN": "ABC",
+  "America": "América-RJ",
+  "America-RJ": "América-RJ",
+  "Portuguesa-SP": "Portuguesa",
+  "Corinthians-SP": "Corinthians",
+  "Palmeiras-SP": "Palmeiras",
+  "Santos-SP": "Santos",
+  "São Paulo-SP": "São Paulo",
+  "Flamengo-RJ": "Flamengo",
+  "Vasco-RJ": "Vasco",
+  "Fluminense-RJ": "Fluminense",
+  "Cruzeiro-MG": "Cruzeiro",
+  "Grêmio-RS": "Grêmio",
+  "Internacional-RS": "Internacional",
+  "Coritiba-PR": "Coritiba",
+  "Paraná-PR": "Paraná",
+  "Bahia-BA": "Bahia",
+  "Vitória-BA": "Vitória",
+  "Sport-PE": "Sport",
+  "Náutico-PE": "Náutico",
+  "Santa Cruz-PE": "Santa Cruz",
+  "Ceará-CE": "Ceará",
+  "Fortaleza-CE": "Fortaleza",
+  "Goiás-GO": "Goiás",
+  "Remo-PA": "Remo",
+  "Paysandu-PA": "Paysandu",
+  "Guarani-SP": "Guarani",
+  "Ponte Preta-SP": "Ponte Preta",
+  "São Caetano-SP": "São Caetano",
+  "Juventude-RS": "Juventude",
+  "Figueirense-SC": "Figueirense",
+  "Criciúma-SC": "Criciúma",
+  "Avaí-SC": "Avaí",
+  "Joinville-SC": "Joinville",
+  "Londrina-PR": "Londrina",
+  "CRB-AL": "CRB",
+  "CSA-AL": "CSA",
+  "Gama-DF": "Gama",
+};
+
+export function canonicalClubName(raw: string): string {
+  const clean = raw.replace(/\s+/g, " ").trim();
+  return CANONICAL_CLUB_MAP[clean] ?? clean;
+}
+
 export function allKnownClubs(s: State): string[] {
-  const set = new Set<string>([
+  const rawList = [
     ...s.participants.sa, ...s.participants.sb, ...s.participants.scReleg,
-    ...s.participants.scReps.map((r) => r.team), ...s.participants.pau,
-    ...s.participants.lib, ...s.participants.mer, ...s.participants.merPre,
-    ...Object.values(STATE_LEAGUES_2000).flat(),
+    ...s.participants.scReps.map((r) => r.team),
+    ...s.participants.pau, ...s.participants.lib, ...s.participants.mer, ...s.participants.merPre,
+    ...Object.values(s.participants.stateLeagues ?? {}).flat(),
     ...Object.values(ensureStateLeagues(s.participants)).flat(),
     ...Object.values(ensureStateSecondDivisions(s.participants)).flat(),
     ...ensurePaulistaA3(s.participants),
     ...ALL_FOREIGN_LEAGUES.flatMap((l) => [...l.divA, ...l.divB]),
     ...s.fixtures.flatMap((f) => [f.home, f.away]),
-  ]);
-  return [...set].filter(Boolean).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  ];
+  const set = new Set<string>();
+  for (const c of rawList) {
+    const norm = canonicalClubName(c);
+    if (norm && norm !== "TBD") set.add(norm);
+  }
+  return [...set].sort((a, b) => a.localeCompare(b, "pt-BR"));
 }
 
 export function resolveOgolClub(s: State, rawName: string): { club: string | null; unmatched: string } {
