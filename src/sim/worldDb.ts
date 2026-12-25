@@ -91,10 +91,15 @@ export const OGOL_CLUB_ALIASES: Record<string, string> = {
   "ca independiente": "Independiente", "racing club": "Racing", "ca san lorenzo": "San Lorenzo",
 };
 
+const CM_LINE_ORDER: CmLine[] = ["GK", "D", "DM", "M", "AM", "A", "PL"];
+const CM_SIDE_ORDER: CmSide[] = ["D", "E", "C"];
+
 export function formatCmPosition(lines: CmLine[], sides: CmSide[], fallback = ""): string {
   if (!lines.length) return fallback;
-  const linePart = lines.join("/");
-  const sidePart = lines.includes("GK") ? "" : sides.join("");
+  const sortedLines = [...new Set(lines)].sort((a, b) => CM_LINE_ORDER.indexOf(a) - CM_LINE_ORDER.indexOf(b));
+  const sortedSides = [...new Set(sides)].sort((a, b) => CM_SIDE_ORDER.indexOf(a) - CM_SIDE_ORDER.indexOf(b));
+  const linePart = sortedLines.join("/");
+  const sidePart = sortedLines.includes("GK") ? "" : sortedSides.join("");
   return sidePart ? `${linePart} ${sidePart}` : linePart;
 }
 
@@ -264,16 +269,34 @@ export function resolveOgolClub(s: State, rawName: string): { club: string | nul
   return { club: null, unmatched: clean };
 }
 
-export function clubLocationInfo(club: string): { country: string; state: string; division: string } {
-  if (club === "(Sem Clube)") return { country: "—", state: "—", division: "Livre" };
+const EXTRA_UF_MAP: Record<string, string> = {
+  "Atlético Mineiro": "MG", "América Mineiro": "MG", "Cruzeiro": "MG", "Villa Nova-MG": "MG",
+  "Atlético Paranaense": "PR", "Coritiba": "PR", "Paraná": "PR", "Londrina": "PR", "Prudentópolis": "PR", "Matsubara": "PR",
+  "Potiguar": "RN", "ABC": "RN", "América-RN": "RN",
+  "Desportiva Ferroviária": "ES", "Serra": "ES",
+  "Vila Nova": "GO", "Goiás": "GO", "Atlético Goianiense": "GO", "Anapolina": "GO", "Goiânia": "GO",
+  "Botafogo": "RJ", "Flamengo": "RJ", "Fluminense": "RJ", "Vasco": "RJ", "Bangu": "RJ", "Americano": "RJ", "Olaria": "RJ",
+  "GE Brasil": "RS", "Caxias": "RS", "Juventude": "RS", "Grêmio": "RS", "Internacional": "RS",
+  "Sampaio Corrêa": "MA", "Moto Club": "MA",
+  "Sergipe": "SE", "Itabaiana": "SE",
+  "Unibol Pernambuco": "PE", "Santa Cruz": "PE", "Sport": "PE", "Náutico": "PE",
+  "Castanhal": "PA", "Remo": "PA", "Paysandu": "PA", "Tuna Luso": "PA",
+  "São Raimundo-AM": "AM", "Rio Negro-AM": "AM",
+  "Ypiranga-AP": "AP", "Picos": "PI", "River-PI": "PI", "Juventude-MT": "MT", "Botafogo-PB": "PB", "CSA": "AL", "CRB": "AL",
+  "Bragantino": "SP", "São Caetano": "SP", "Paulista": "SP", "Juventus-SP": "SP", "União São João": "SP", "XV de Piracicaba": "SP", "Botafogo-SP": "SP",
+};
+
+export function clubLocationInfo(club: string): { country: string; continent: string; state: string; division: string } {
+  if (club === "(Sem Clube)") return { country: "—", continent: "—", state: "—", division: "Livre" };
   const fCode = foreignCountryOf(club);
   if (fCode) {
     const spec = FOREIGN_LEAGUE_MAP[fCode];
     const div = spec?.divA.includes(club) ? "1ª Divisão" : spec?.divB.includes(club) ? "2ª Divisão" : "Nacional";
-    return { country: spec?.name ?? fCode, state: "—", division: div };
+    return { country: spec?.name ?? fCode, continent: spec?.region ?? "FIFA", state: "—", division: div };
   }
-  const uf = stateOf(club);
-  return { country: "Brasil", state: uf || "—", division: "Brasil" };
+  const canonical = canonicalClubName(club);
+  const uf = EXTRA_UF_MAP[canonical] ?? EXTRA_UF_MAP[club] ?? stateOf(canonical) ?? stateOf(club);
+  return { country: "Brasil", continent: "CONMEBOL", state: uf || "—", division: "Brasil" };
 }
 
 export function clubDivisionInState(s: State, club: string): string {
