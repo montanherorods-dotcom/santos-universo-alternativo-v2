@@ -243,34 +243,128 @@ export function canonicalClubName(raw: string): string {
   return CANONICAL_CLUB_MAP[clean] ?? clean;
 }
 
-export function allKnownClubs(s: State): string[] {
+const ALL_27_STATE_CODES = [
+  "AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO",
+  "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR",
+  "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO",
+];
+
+const DUPLICATE_FIX_MAP: Record<string, string> = {
+  "Audax-RJ": "Ceres",
+  "Amadense-SE B": "Riachuelo-SE",
+  "São José-CS": "São José",
+  "XV Piracicaba": "XV de Piracicaba",
+  "Duque de Caxias": "Duque Caxiense",
+  "Mesquita-RJ": "Mesquita",
+  "Castanhal-PA": "Castanhal",
+  "Picos-PI": "Picos",
+};
+
+function sanitizeClub2000(raw: string): string {
+  const c = canonicalClubName(raw);
+  return DUPLICATE_FIX_MAP[c] ?? DUPLICATE_FIX_MAP[raw] ?? c;
+}
+
+const FULL_UF_MAP: Record<string, string> = {
+  "Atlético Mineiro": "MG", "América Mineiro": "MG", "Cruzeiro": "MG", "Villa Nova-MG": "MG",
+  "Democrata-GV": "MG", "Mamoré": "MG", "Rio Branco de Andradas": "MG", "Ipatinga": "MG",
+  "URT": "MG", "Uberlândia": "MG", "Caldense": "MG", "Guarani-MG": "MG", "Atlético-TC": "MG",
+  "Atl. Três Corações": "MG", "Minas Futebol": "MG", "Tupi": "MG", "Valeriodoce": "MG", "Uberaba": "MG",
+  "Atlético Paranaense": "PR", "Coritiba": "PR", "Paraná": "PR", "Londrina": "PR",
+  "Prudentópolis": "PR", "Matsubara": "PR", "Toledo": "PR", "Nacional-PR": "PR", "Nacional PR": "PR",
+  "Operário-PR": "PR", "Operário Ferroviário": "PR", "Portuguesa Londrinense": "PR",
+  "Roma Apucarana": "PR", "Apucarana": "PR", "Engenheiro Beltrão": "PR", "Francisco Beltrão": "PR",
+  "Auritânia PR": "PR", "Rio Branco-PR": "PR", "Malutrom": "PR", "União Bandeirante": "PR", "Ponta Grossa": "PR", "Adap": "PR",
+  "Internacional": "RS", "Grêmio": "RS", "Juventude": "RS", "Caxias": "RS", "GE Brasil": "RS",
+  "15 de Novembro": "RS", "Esportivo": "RS", "Santa Cruz-RS": "RS", "Bagé": "RS", "Gaúcho": "RS",
+  "Guarani V. Aires": "RS", "Guarany de Bagé": "RS", "Inter SM": "RS", "Passo Fundo": "RS",
+  "Pelotas": "RS", "Veranópolis": "RS", "Rio Grande": "RS", "Santo Ângelo": "RS", "São Luiz": "RS",
+  "Avenida": "RS", "Novo Hamburgo": "RS", "Palmeirense": "RS", "Taquariense": "RS",
+  "Botafogo": "RJ", "Flamengo": "RJ", "Fluminense": "RJ", "Vasco": "RJ", "Bangu": "RJ",
+  "Americano": "RJ", "Olaria": "RJ", "Itaperuna": "RJ", "Cardoso Moreira": "RJ", "Ceres": "RJ",
+  "Duque Caxiense": "RJ", "Mesquita": "RJ", "Macaé": "RJ", "Nova Iguaçu": "RJ", "CFZ-RJ": "RJ",
+  "Cabofriense": "RJ", "Portuguesa-RJ": "RJ", "Barreira": "RJ", "Bonsucesso": "RJ", "Goytacaz": "RJ",
+  "Volta Redonda": "RJ", "Campo Grande-RJ": "RJ", "São Cristóvão": "RJ", "Cosmos-RJ": "RJ", "Internacional-RJ": "RJ",
+  "Potiguar": "RN", "ABC": "RN", "América-RN": "RN",
+  "Desportiva Ferroviária": "ES", "Serra": "ES",
+  "Vila Nova": "GO", "Goiás": "GO", "Atlético Goianiense": "GO", "Anapolina": "GO", "Goiânia": "GO",
+  "Sampaio Corrêa": "MA", "Moto Club": "MA", "Sergipe": "SE", "Itabaiana": "SE",
+  "Unibol Pernambuco": "PE", "Santa Cruz": "PE", "Sport": "PE", "Náutico": "PE",
+  "Castanhal": "PA", "Remo": "PA", "Paysandu": "PA", "Tuna Luso": "PA",
+  "São Raimundo-AM": "AM", "Rio Negro-AM": "AM", "Ypiranga-AP": "AP",
+  "Picos": "PI", "River-PI": "PI", "Juventude-MT": "MT", "Botafogo-PB": "PB", "CSA": "AL", "CRB": "AL",
+  "Lages SC": "SC", "Figueirense": "SC", "Criciúma": "SC", "Avaí": "SC", "Joinville": "SC",
+  "Atlético Sorocaba": "SP", "Catanduvense": "SP", "Linense": "SP", "XV de Piracicaba": "SP",
+  "Bragantino": "SP", "São Caetano": "SP", "Paulista": "SP", "São José": "SP", "Ituano": "SP",
+  "Juventus-SP": "SP", "União São João": "SP", "Botafogo-SP": "SP", "Grêmio Barueri": "SP",
+  "Brasiliense": "DF", "CENE": "MS",
+};
+
+function resolveBrazilUf(raw: string): string {
+  const c = sanitizeClub2000(raw);
+  const direct = FULL_UF_MAP[c] ?? FULL_UF_MAP[raw] ?? stateOf(c) ?? stateOf(raw);
+  if (direct) return direct;
+  const suffix = c.match(/-([A-Z]{2})$/)?.[1];
+  if (suffix && ALL_27_STATE_CODES.includes(suffix)) return suffix;
+  return "";
+}
+
+export function buildExactStateStructure(s: State): Record<string, { a1: string[]; a2: string[]; a3: string[] }> {
   const extP = s.participants as typeof s.participants & {
     stateSecondLeagues?: Record<string, string[]>;
     paulistaA3?: string[];
   };
+  const customA1 = s.participants.stateLeagues ?? {};
+  const fallbackA1 = ensureStateLeagues(s.participants);
   const customA2 = extP.stateSecondLeagues ?? {};
   const fallbackA2 = ensureStateSecondDivisions(s.participants);
-  const allA2Clubs = Object.keys({ ...fallbackA2, ...customA2 }).flatMap((uf) =>
-    customA2[uf]?.length === 16 ? customA2[uf]! : (fallbackA2[uf] ?? []),
-  );
-  const allA3Clubs = extP.paulistaA3?.length === 16 ? extP.paulistaA3 : ensurePaulistaA3(s.participants);
 
-  const rawList = [
-    ...s.participants.sa, ...s.participants.sb, ...s.participants.scReleg,
+  const nationalAll = [
+    ...s.participants.sa,
+    ...s.participants.sb,
+    ...s.participants.scReleg,
     ...s.participants.scReps.map((r) => r.team),
-    ...s.participants.pau, ...s.participants.lib, ...s.participants.mer, ...s.participants.merPre,
-    ...Object.values(s.participants.stateLeagues ?? {}).flat(),
-    ...Object.values(ensureStateLeagues(s.participants)).flat(),
-    ...allA2Clubs,
-    ...allA3Clubs,
-    ...ALL_FOREIGN_LEAGUES.flatMap((l) => [...l.divA, ...l.divB]),
-  ];
-  const set = new Set<string>();
-  for (const c of rawList) {
-    const norm = canonicalClubName(c);
-    if (norm && norm !== "TBD" && !/\s+B$/.test(norm)) set.add(norm);
+  ].map(sanitizeClub2000);
+
+  const out: Record<string, { a1: string[]; a2: string[]; a3: string[] }> = {};
+
+  for (const uf of ALL_27_STATE_CODES) {
+    const targetA1 = uf === "SP" ? 16 : uf === "RJ" || uf === "MG" ? 12 : 8;
+    const natInUf = nationalAll.filter((c) => resolveBrazilUf(c) === uf);
+    const rawA1 = (uf === "SP" ? s.participants.pau : customA1[uf]) ?? fallbackA1[uf] ?? [];
+    const rawA2 = customA2[uf]?.length === 16 ? customA2[uf]! : (fallbackA2[uf] ?? []);
+
+    const poolA1 = [...new Set([...natInUf, ...rawA1, ...(fallbackA1[uf] ?? []), ...rawA2].map(sanitizeClub2000))]
+      .filter((c) => c && c !== "TBD" && !/\s+B$/.test(c));
+    const a1 = poolA1.slice(0, targetA1);
+    const used = new Set(a1);
+
+    const poolA2 = [...new Set([...rawA2, ...(fallbackA2[uf] ?? []), ...(fallbackA1[uf] ?? [])].map(sanitizeClub2000))]
+      .filter((c) => c && c !== "TBD" && !/\s+B$/.test(c) && !used.has(c));
+    const a2 = poolA2.slice(0, 16);
+    a2.forEach((c) => used.add(c));
+
+    let a3: string[] = [];
+    if (uf === "SP") {
+      const rawA3 = extP.paulistaA3?.length === 16 ? extP.paulistaA3 : ensurePaulistaA3(s.participants);
+      const poolA3 = [...new Set(rawA3.map(sanitizeClub2000))]
+        .filter((c) => c && c !== "TBD" && !/\s+B$/.test(c) && !used.has(c));
+      a3 = poolA3.slice(0, 16);
+    }
+
+    out[uf] = { a1, a2, a3 };
   }
-  return [...set].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  return out;
+}
+
+export function allKnownClubs(s: State): string[] {
+  const byUf = buildExactStateStructure(s);
+  const brClubs = Object.values(byUf).flatMap((st) => [...st.a1, ...st.a2, ...st.a3]);
+  const set = new Set<string>([
+    ...brClubs,
+    ...ALL_FOREIGN_LEAGUES.flatMap((l) => [...l.divA, ...l.divB]),
+  ]);
+  return [...set].filter((c) => c && c !== "TBD").sort((a, b) => a.localeCompare(b, "pt-BR"));
 }
 
 export function resolveOgolClub(s: State, rawName: string): { club: string | null; unmatched: string } {
@@ -289,54 +383,6 @@ export function resolveOgolClub(s: State, rawName: string): { club: string | nul
   return { club: null, unmatched: clean };
 }
 
-const EXTRA_UF_MAP: Record<string, string> = {
-  "Atlético Mineiro": "MG", "América Mineiro": "MG", "Cruzeiro": "MG", "Villa Nova-MG": "MG",
-  "Atlético Paranaense": "PR", "Coritiba": "PR", "Paraná": "PR", "Londrina": "PR", "Prudentópolis": "PR", "Matsubara": "PR",
-  "Potiguar": "RN", "ABC": "RN", "América-RN": "RN",
-  "Desportiva Ferroviária": "ES", "Serra": "ES",
-  "Vila Nova": "GO", "Goiás": "GO", "Atlético Goianiense": "GO", "Anapolina": "GO", "Goiânia": "GO",
-  "Botafogo": "RJ", "Flamengo": "RJ", "Fluminense": "RJ", "Vasco": "RJ", "Bangu": "RJ", "Americano": "RJ", "Olaria": "RJ",
-  "GE Brasil": "RS", "Caxias": "RS", "Juventude": "RS", "Grêmio": "RS", "Internacional": "RS",
-  "Sampaio Corrêa": "MA", "Moto Club": "MA",
-  "Sergipe": "SE", "Itabaiana": "SE",
-  "Unibol Pernambuco": "PE", "Santa Cruz": "PE", "Sport": "PE", "Náutico": "PE",
-  "Castanhal": "PA", "Remo": "PA", "Paysandu": "PA", "Tuna Luso": "PA",
-  "São Raimundo-AM": "AM", "Rio Negro-AM": "AM",
-  "Ypiranga-AP": "AP", "Picos": "PI", "River-PI": "PI", "Juventude-MT": "MT", "Botafogo-PB": "PB", "CSA": "AL", "CRB": "AL",
-  "Bragantino": "SP", "São Caetano": "SP", "Paulista": "SP", "Juventus-SP": "SP", "União São João": "SP", "XV de Piracicaba": "SP", "Botafogo-SP": "SP",
-};
-
-const FULL_UF_MAP: Record<string, string> = {
-  "Atlético Mineiro": "MG", "América Mineiro": "MG", "Cruzeiro": "MG", "Villa Nova-MG": "MG",
-  "Democrata-GV": "MG", "Mamoré": "MG", "Rio Branco de Andradas": "MG", "Ipatinga": "MG",
-  "URT": "MG", "Uberlândia": "MG", "Caldense": "MG", "Guarani-MG": "MG", "Atlético-TC": "MG",
-  "Atl. Três Corações": "MG", "Minas Futebol": "MG", "Tupi": "MG", "Valeriodoce": "MG", "Uberaba": "MG",
-  "Atlético Paranaense": "PR", "Coritiba": "PR", "Paraná": "PR", "Londrina": "PR",
-  "Prudentópolis": "PR", "Matsubara": "PR", "Toledo": "PR", "Nacional-PR": "PR", "Nacional PR": "PR",
-  "Operário-PR": "PR", "Operário Ferroviário": "PR", "Portuguesa Londrinense": "PR",
-  "Roma Apucarana": "PR", "Apucarana": "PR", "Engenheiro Beltrão": "PR", "Francisco Beltrão": "PR",
-  "Auritânia PR": "PR", "Rio Branco-PR": "PR", "Malutrom": "PR", "União Bandeirante": "PR", "Ponta Grossa": "PR",
-  "Internacional": "RS", "Grêmio": "RS", "Juventude": "RS", "Caxias": "RS", "GE Brasil": "RS",
-  "15 de Novembro": "RS", "Esportivo": "RS", "Santa Cruz-RS": "RS", "Bagé": "RS", "Gaúcho": "RS",
-  "Guarani V. Aires": "RS", "Guarany de Bagé": "RS", "Inter SM": "RS", "Passo Fundo": "RS",
-  "Pelotas": "RS", "Veranópolis": "RS", "Rio Grande": "RS", "Santo Ângelo": "RS", "São Luiz": "RS",
-  "Avenida": "RS", "Novo Hamburgo": "RS", "Palmeirense": "RS", "Taquariense": "RS",
-  "Botafogo": "RJ", "Flamengo": "RJ", "Fluminense": "RJ", "Vasco": "RJ", "Bangu": "RJ",
-  "Americano": "RJ", "Olaria": "RJ", "Itaperuna": "RJ", "Cardoso Moreira": "RJ", "Ceres": "RJ",
-  "Potiguar": "RN", "ABC": "RN", "América-RN": "RN",
-  "Desportiva Ferroviária": "ES", "Serra": "ES",
-  "Vila Nova": "GO", "Goiás": "GO", "Atlético Goianiense": "GO", "Anapolina": "GO", "Goiânia": "GO",
-  "Sampaio Corrêa": "MA", "Moto Club": "MA", "Sergipe": "SE", "Itabaiana": "SE",
-  "Unibol Pernambuco": "PE", "Santa Cruz": "PE", "Sport": "PE", "Náutico": "PE",
-  "Castanhal": "PA", "Remo": "PA", "Paysandu": "PA", "Tuna Luso": "PA",
-  "São Raimundo-AM": "AM", "Rio Negro-AM": "AM", "Ypiranga-AP": "AP",
-  "Picos": "PI", "River-PI": "PI", "Juventude-MT": "MT", "Botafogo-PB": "PB", "CSA": "AL", "CRB": "AL",
-  "Lages SC": "SC", "Figueirense": "SC", "Criciúma": "SC", "Avaí": "SC", "Joinville": "SC",
-  "Atlético Sorocaba": "SP", "Catanduvense": "SP", "Linense": "SP", "XV de Piracicaba": "SP",
-  "Bragantino": "SP", "São Caetano": "SP", "Paulista": "SP", "São José": "SP", "Ituano": "SP",
-  "Juventus-SP": "SP", "União São João": "SP", "Botafogo-SP": "SP",
-};
-
 export function clubLocationInfo(club: string, s?: State): { country: string; continent: string; state: string; division: string } {
   if (club === "(Sem Clube)") return { country: "—", continent: "—", state: "—", division: "Livre" };
   const fCode = foreignCountryOf(club);
@@ -345,16 +391,14 @@ export function clubLocationInfo(club: string, s?: State): { country: string; co
     const div = spec?.divA.includes(club) ? "1ª Divisão" : spec?.divB.includes(club) ? "2ª Divisão" : "Nacional";
     return { country: spec?.name ?? fCode, continent: spec?.region ?? "FIFA", state: "—", division: div };
   }
-  const canonical = canonicalClubName(club);
-  let uf = FULL_UF_MAP[canonical] ?? FULL_UF_MAP[club] ?? EXTRA_UF_MAP[canonical] ?? stateOf(canonical) ?? stateOf(club);
+  const canonical = sanitizeClub2000(club);
+  let uf = resolveBrazilUf(canonical);
   if (!uf && s) {
-    for (const [code, list] of Object.entries(s.participants.stateLeagues ?? {})) {
-      if (list.includes(canonical) || list.includes(club)) { uf = code; break; }
-    }
-    if (!uf) {
-      const extP = s.participants as typeof s.participants & { stateSecondLeagues?: Record<string, string[]> };
-      for (const [code, list] of Object.entries(extP.stateSecondLeagues ?? {})) {
-        if (list.includes(canonical) || list.includes(club)) { uf = code; break; }
+    const byUf = buildExactStateStructure(s);
+    for (const [code, st] of Object.entries(byUf)) {
+      if (st.a1.includes(canonical) || st.a2.includes(canonical) || st.a3.includes(canonical)) {
+        uf = code;
+        break;
       }
     }
   }
@@ -363,9 +407,10 @@ export function clubLocationInfo(club: string, s?: State): { country: string; co
 
 export function clubDivisionInState(s: State, club: string): string {
   if (club === "(Sem Clube)") return "Livre";
-  if (s.participants.sa.includes(club)) return "Série A";
-  if (s.participants.sb.includes(club)) return "Série B";
-  if (s.participants.scReleg.includes(club) || s.participants.scReps.some((r) => r.team === club)) return "Série C";
+  const canonical = sanitizeClub2000(club);
+  if (s.participants.sa.map(sanitizeClub2000).includes(canonical)) return "Série A";
+  if (s.participants.sb.map(sanitizeClub2000).includes(canonical)) return "Série B";
+  if ([...s.participants.scReleg, ...s.participants.scReps.map((r) => r.team)].map(sanitizeClub2000).includes(canonical)) return "Série C";
   const fCode = foreignCountryOf(club);
   if (fCode) {
     const spec = FOREIGN_LEAGUE_MAP[fCode];
@@ -373,11 +418,13 @@ export function clubDivisionInState(s: State, club: string): string {
     if (spec?.divB.includes(club)) return "2ª Divisão";
     return "Nacional";
   }
-  const extP = s.participants as typeof s.participants & { stateSecondLeagues?: Record<string, string[]>; paulistaA3?: string[] };
-  if (extP.paulistaA3?.includes(club)) return "Estadual A3";
-  if (Object.values(extP.stateSecondLeagues ?? {}).some((list) => list.includes(club))) return "Estadual A2";
-  if (Object.values(s.participants.stateLeagues ?? {}).some((list) => list.includes(club)) || s.participants.pau.includes(club)) return "Estadual A1";
-  return "Outras / Estadual";
+  const byUf = buildExactStateStructure(s);
+  for (const st of Object.values(byUf)) {
+    if (st.a1.includes(canonical)) return "Estadual A1";
+    if (st.a2.includes(canonical)) return "Estadual A2";
+    if (st.a3.includes(canonical)) return "Estadual A3";
+  }
+  return "Estadual A2";
 }
 
 export function sumulaForFixture(s: State, fixtureId: string): Sumula | undefined {
