@@ -34,7 +34,7 @@ const SECTOR_NAMES: Record<RosterGroup, string> = {
 export function ClubModal({ club, initialYear, initialSemester, initialTab, onClose, onOpenClub, onOpenAthlete, onOpenSumula }: Props) {
   const { s, update } = useSim();
   const wdb = ensureWorldDb(s);
-  const loc = clubLocationInfo(club);
+  const loc = useMemo(() => clubLocationInfo(club, s), [club, s.season]);
 
   const years = useMemo(() => {
     const set = new Set<number>([s.season, ...s.history.map((h) => h.season)]);
