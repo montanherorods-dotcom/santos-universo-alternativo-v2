@@ -220,10 +220,7 @@ export function parseOgolAthleteHtml(s: State, html: string, targetYear: number,
       baseYr = Number(yrMatch[1]);
       lastBaseYear = baseYr;
       lastSubIdx = 0;
-      // No Ogol a tabela é decrescente: se houver 2 clubes no mesmo ano, o de cima é o 2º semestre e o de baixo é o 1º semestre
-      const nextTr = tr.nextElementSibling;
-      const nextHasNoYear = Boolean(nextTr && nextTr.querySelector("a[href*='equipe'], a[href*='/clube']") && !/^(19\d{2}|20\d{2})/.test((nextTr.querySelector("td")?.textContent ?? "").trim()));
-      semester = yrMatch[2] || nextHasNoYear ? 2 : 1;
+      semester = yrMatch[2] ? 2 : 1;
       clubColIdx = yrCellIdx + 1;
     } else if (lastBaseYear !== null && tr.querySelector("a[href*='equipe'], a[href*='/clube']")) {
       baseYr = lastBaseYear;
@@ -259,12 +256,21 @@ export function parseOgolAthleteHtml(s: State, html: string, targetYear: number,
     });
   });
 
-  // Regra de 1 clube por semestre: prioriza o clube com maior número de jogos no Ogol
-  const bySem = new Map<string, ParsedCareerRow>();
+  // Agrupa por ano: 1 clube no ano = 1º semestre; 2 clubes no ano (ordem decrescente Ogol) = baixo 1º sem. / cima 2º sem.
+  const byYear = new Map<number, ParsedCareerRow[]>();
   for (const r of rawRows) {
-    const k = `${r.year}|${r.semester}`;
-    const prev = bySem.get(k);
-    if (!prev) bySem.set(k, r);
+    const arr = byYear.get(r.year) ?? [];
+    arr.push(r);
+    byYear.set(r.year, arr);
+  }
+  const bySem = new Map<string, ParsedCareerRow>();
+  for (const [yr, list] of byYear.entries()) {
+    if (list.length === 1) {
+      bySem.set(`${yr}|1`, { ...list[0]!, semester: 1 as Semester });
+    } else {
+      bySem.set(`${yr}|1`, { ...list[list.length - 1]!, semester: 1 as Semester });
+      bySem.set(`${yr}|2`, { ...list[0]!, semester: 2 as Semester });
+    }
   }
 
   return {
@@ -278,7 +284,7 @@ export function parseOgolAthleteHtml(s: State, html: string, targetYear: number,
 }
 
 export function careerRowsToWorldSlots(rows: ParsedCareerRow[], name70s: string, name00s: string): WorldCareerSlot[] {
-  return rows
+  const slots: WorldCareerSlot[] = rows
     .filter((r) => Boolean(r.matchedClub) && r.year >= 1999)
     .map((r) => ({
       year: r.year,
@@ -286,11 +292,50 @@ export function careerRowsToWorldSlots(rows: ParsedCareerRow[], name70s: string,
       club: r.matchedClub!,
       paralelo70s: name70s,
       paralelo00s: name00s,
-      origin: r.isLoan ? "emp." : "",
+      origin: r.isLoan ? ("emp." as const) : ("" as const),
       ...(r.isLoan && r.matchedParentClub ? { parentClub: r.matchedParentClub } : {}),
       j: 0,
       g: 0,
-    }));
+    }))
+    .sort((a, b) => a.year - b.year || a.semester - b.semester);
+
+  if (slots.length > 0) {
+    // 1) Somente ANTES do 1º registro: adiciona ano anterior (1º Sem.) como Base
+    const first = slots[0]!;
+    if (first.year >= 2000 && first.club && first.club !== "(Sem Clube)") {
+      slots.unshift({
+        year: first.year - 1,
+        semester: 1,
+        club: first.club,
+        paralelo70s: name70s,
+        paralelo00s: name00s,
+        origin: "Base",
+        j: 0,
+        g: 0,
+      });
+    }
+
+    // 2) Anos pulados NO MEIO da carreira: adiciona apenas 1º Semestre como (Sem Clube)
+    const yearsPresent = new Set(slots.map((x) => x.year));
+    const minY = Math.min(...yearsPresent);
+    const maxY = Math.max(...yearsPresent);
+    for (let y = minY + 1; y < maxY; y++) {
+      if (!yearsPresent.has(y)) {
+        slots.push({
+          year: y,
+          semester: 1,
+          club: "(Sem Clube)",
+          paralelo70s: name70s,
+          paralelo00s: name00s,
+          origin: "",
+          j: 0,
+          g: 0,
+        });
+      }
+    }
+  }
+
+  return slots.sort((a, b) => b.year - a.year || b.semester - a.semester);
 }
 
 export { sectorFromCmLines };
