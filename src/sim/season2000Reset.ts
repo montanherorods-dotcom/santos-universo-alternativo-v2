@@ -120,10 +120,10 @@ export function buildSeason2000State(current: State): State {
     RJ: ["Vasco", "Flamengo", "Botafogo", "Fluminense", "Americano", "Bangu", "Madureira", "Friburguense", "Olaria", "Itaperuna", "América-RJ", "Serrano-RJ"],
     MG: ["Atlético Mineiro", "Cruzeiro", "América Mineiro", "Villa Nova-MG", "Ipatinga", "Rio Branco de Andradas", "URT", "Democrata-GV", "Uberlândia", "Caldense", "Mamoré", "Guarani-MG"],
     RS: ["Internacional", "Grêmio", "Juventude", "Caxias", "GE Brasil", "15 de Novembro", "Esportivo", "Santa Cruz-RS"],
-    PR: ["Atlético Paranaense", "Coritiba", "Paraná", "Londrina"],
+    PR: ["Atlético Paranaense", "Coritiba", "Paraná", "Londrina", "Rio Branco-PR", "Malutrom", "União Bandeirante", "Ponta Grossa"],
   };
 
-  // Segundas Divisões Estaduais (SP 2, SP 3, RJ 2, MG 2, RS 2) de 2000
+  // Segundas Divisões Estaduais (16 clubes cada) de 2000
   const extP = base.participants as typeof base.participants & {
     stateSecondLeagues?: Record<string, string[]>;
     paulistaA3?: string[];
@@ -133,6 +133,7 @@ export function buildSeason2000State(current: State): State {
     RJ: ["Macaé", "Nova Iguaçu", "CFZ-RJ", "Cabofriense", "Portuguesa-RJ", "Barreira", "Bonsucesso", "Ceres", "Goytacaz", "Volta Redonda", "Campo Grande-RJ", "São Cristóvão", "Mesquita", "Cosmos-RJ", "Duque Caxiense", "Internacional-RJ"],
     MG: ["Ipiranga", "Valeriodoce", "Esportiva Guaxupé", "Tupi", "Ateneu", "Nacional Uberaba", "Fabril", "Uberaba", "Social", "Ituiutaba", "Alfenense", "Atl. Três Corações", "CA Patrocinense", "América de Alfenas", "Nacional Atl. Muriaé", "Paraisense"],
     RS: ["Passo Fundo", "São José-RS", "Veranópolis", "Guarani V. Aires", "Rio Grande", "Santo Ângelo", "Pelotas", "São Luiz", "Inter SM", "Avenida", "Novo Hamburgo", "São Paulo-RS", "Guarany de Bagé", "Palmeirense", "Bagé", "Taquariense"],
+    PR: ["Prudentópolis", "Iraty", "Francisco Beltrão", "Foz do Iguaçu", "Cascavel", "Adap", "Cianorte", "Toledo", "Grêmio Maringá", "Nacional-PR", "Apucarana", "Operário-PR", "Umuarama", "Paranavaí", "Batel", "Matsubara"],
   };
   extP.paulistaA3 = [
     "Noroeste", "EC Corinthians", "Jaboticabal", "Bandeirante", "Nacional-SP",
