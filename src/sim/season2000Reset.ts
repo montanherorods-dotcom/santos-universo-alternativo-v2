@@ -2,7 +2,7 @@ import { generateSeason, initialState, normalizeState, simulateRound, type State
 import { ensureForeignWorld, generateForeignSeason } from "./foreignLeagues";
 import { defaultForeignRating, ALL_FOREIGN_LEAGUES } from "./foreignData";
 import { ensureHistoricalGoals } from "./historicalGoals";
-import { ensureWorldDb } from "./worldDb";
+import { buildExactStateStructure, ensureWorldDb } from "./worldDb";
 
 const RATINGS_2000: Record<string, number> = {
   "Fluminense": 91, "Palmeiras": 89, "Atlético Mineiro": 88, "Cruzeiro": 87,
@@ -124,6 +124,15 @@ export function buildSeason2000State(current: State): State {
 
   const normalized = normalizeState(base);
   normalized.technicalRanking = rank2000;
+  const audited = buildExactStateStructure(normalized);
+  const normExtP = normalized.participants as typeof normalized.participants & {
+    stateSecondLeagues?: Record<string, string[]>;
+    paulistaA3?: string[];
+  };
+  normalized.participants.pau = [...audited.SP!.a1];
+  normalized.participants.stateLeagues = Object.fromEntries(Object.entries(audited).map(([k, v]) => [k, [...v.a1]]));
+  normExtP.stateSecondLeagues = Object.fromEntries(Object.entries(audited).map(([k, v]) => [k, [...v.a2]]));
+  normExtP.paulistaA3 = [...audited.SP!.a3];
   generateSeason(normalized);
 
   normalized.fixtures = normalized.fixtures.filter((f) => f.comp !== "CDB");
