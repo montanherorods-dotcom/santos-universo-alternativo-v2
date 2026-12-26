@@ -1,3 +1,4 @@
+import { buildExactStateStructure } from "./worldDb";
 import {
   PAULISTA_C_2008, REGIONAL_UF_ORDER, STATE_LEAGUES_2000, STATE_NAMES,
   STATE_PROMO_POOLS, STATE_RELEGATION_SPOTS, STATE_SECOND_DIVISIONS_2008, stateOf, type StateRep,
@@ -136,8 +137,12 @@ function generateWeightedTable(s: State, teams: string[]): Row[] {
 }
 
 export function generateStateFixtures(s: State) {
-  const leagues = ensureStateLeagues(s.participants);
+  const audited = buildExactStateStructure(s);
+  const leagues = Object.fromEntries(Object.entries(audited).map(([uf, v]) => [uf, v.a1]));
   s.participants.stateLeagues = leagues;
+  const extP = s.participants as typeof s.participants & { stateSecondLeagues?: Record<string, string[]>; paulistaA3?: string[] };
+  extP.stateSecondLeagues = Object.fromEntries(Object.entries(audited).map(([uf, v]) => [uf, v.a2]));
+  extP.paulistaA3 = [...audited.SP!.a3];
   const activeUfs = activeSerieAUfs(s.participants.sa);
   const stateTables: Record<string, Row[]> = {};
 
