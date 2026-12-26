@@ -1,38 +1,20 @@
 import { generateSeason, initialState, normalizeState, simulateRound, type State } from "./engine";
+import { ensureForeignWorld, generateForeignSeason } from "./foreignLeagues";
 import { defaultForeignRating, ALL_FOREIGN_LEAGUES } from "./foreignData";
 import { ensureHistoricalGoals } from "./historicalGoals";
 import { ensureWorldDb } from "./worldDb";
 
 const RATINGS_2000: Record<string, number> = {
-  // 1) Clubes com Gols Históricos 70s — Calibrados pela campanha real de 1970 (Robertão 1970)
-  "Fluminense": 91,         // Campeão Robertão 1970
-  "Palmeiras": 89,          // Vice-campeão Robertão 1970
-  "Atlético Mineiro": 88,   // 3º Robertão 1970
-  "Cruzeiro": 87,           // 4º Robertão 1970
-  "Corinthians": 85,        // 5º Robertão 1970
-  "São Paulo": 84,          // 6º Robertão 1970
-  "Grêmio": 83,             // 7º Robertão 1970
-  "Internacional": 83,      // 8º Robertão 1970
-  "Santos": 82,             // 9º Robertão 1970
-  "Botafogo": 80,           // 11º Robertão 1970
-  "Flamengo": 80,           // 12º Robertão 1970
-  "Santa Cruz": 79,         // 13º Robertão 1970
-  "Vasco": 78,              // 14º Robertão 1970
-  "Ponte Preta": 77,        // 15º Robertão 1970
-  "Atlético Paranaense": 76,// 17º Robertão 1970
-
-  // 2) Clubes dos 21 históricos que NÃO jogaram o Robertão 1970 (calibrados pelo desempenho de 1970)
-  "Coritiba": 75, "Portuguesa": 74, "Guarani": 74,
-  "Sport": 73, "Vitória": 73, "Goiás": 72,
-
-  // 3) Demais clubes da Série B 2000 (desempenho de 2000)
+  "Fluminense": 91, "Palmeiras": 89, "Atlético Mineiro": 88, "Cruzeiro": 87,
+  "Corinthians": 85, "São Paulo": 84, "Grêmio": 83, "Internacional": 83,
+  "Santos": 82, "Botafogo": 80, "Flamengo": 80, "Santa Cruz": 79,
+  "Vasco": 78, "Ponte Preta": 77, "Atlético Paranaense": 76,
+  "Coritiba": 75, "Portuguesa": 74, "Guarani": 74, "Sport": 73, "Vitória": 73, "Goiás": 72,
   "Bahia": 71, "Paraná": 71, "São Caetano": 71, "Juventude": 70,
   "América Mineiro": 70, "Gama": 69, "Ceará": 68, "Botafogo-SP": 67,
   "Vila Nova": 67, "Avaí": 66, "Remo": 66, "Joinville": 65,
   "Londrina": 65, "XV de Piracicaba": 64, "CRB": 64, "Bragantino": 64,
   "ABC": 63, "Sampaio Corrêa": 63, "São Raimundo-AM": 63,
-
-  // 4) Série C 2000 (escada lógica abaixo da Série B)
   "Náutico": 60, "Criciúma": 60, "Paysandu": 60, "Figueirense": 59,
   "Fortaleza": 59, "Caxias": 58, "América-RN": 58, "União São João": 57,
   "Tuna Luso": 56, "Villa Nova-MG": 56, "Juventus-SP": 56, "GE Brasil": 55,
@@ -43,7 +25,6 @@ const RATINGS_2000: Record<string, number> = {
   "Juventude-MT": 50, "Picos": 49, "Castanhal": 49, "Unibol Pernambuco": 47,
 };
 
-/** Retorna o estado completo e calibrado da temporada 2000, preservando atletas Ogol e Gols Históricos. */
 export function buildSeason2000State(current: State): State {
   const preservedWorld = JSON.parse(JSON.stringify(ensureWorldDb(current)));
   const preservedHist = JSON.parse(JSON.stringify(ensureHistoricalGoals(current)));
@@ -58,31 +39,23 @@ export function buildSeason2000State(current: State): State {
   base.champions = {};
   base.sumulas = {};
 
-  // Aplica forças calibradas de 2000 (Brasil + Exterior + México)
   base.ratings = { ...RATINGS_2000 };
   for (const spec of ALL_FOREIGN_LEAGUES) {
-    for (const c of [...spec.divA, ...spec.divB]) {
-      base.ratings[c] = defaultForeignRating(c);
-    }
+    for (const c of [...spec.divA, ...spec.divB]) base.ratings[c] = defaultForeignRating(c);
   }
 
-  // Série A 2000 (20 clubes oficiais)
   base.participants.sa = [
     "Corinthians", "Atlético Mineiro", "Vitória", "São Paulo", "Cruzeiro",
     "Vasco", "Ponte Preta", "Guarani", "Atlético Paranaense", "Palmeiras",
     "Santos", "Flamengo", "Coritiba", "Botafogo", "Internacional",
     "Grêmio", "Portuguesa", "Sport", "Goiás", "Santa Cruz",
   ];
-
-  // Série B 2000 (20 clubes oficiais — Juventude na B, fora da Libertadores)
   base.participants.sb = [
     "Gama", "Paraná", "Juventude", "Botafogo-SP", "Bahia",
     "Vila Nova", "São Caetano", "América Mineiro", "Ceará", "Avaí",
     "XV de Piracicaba", "Londrina", "CRB", "Bragantino", "Remo",
     "ABC", "Joinville", "Sampaio Corrêa", "Fluminense", "São Raimundo-AM",
   ];
-
-  // Série C 2000 (32 clubes oficiais)
   const sc2000 = [
     "União São João", "Criciúma", "Paysandu", "América-RN", "Tuna Luso",
     "Desportiva Ferroviária", "Náutico", "Serra", "Caxias", "Figueirense",
@@ -95,17 +68,13 @@ export function buildSeason2000State(current: State): State {
   base.participants.scReleg = sc2000.slice(0, 4);
   base.participants.scReps = sc2000.slice(4).map((team) => ({ uf: "BR", team }));
 
-  // Libertadores (16 clubes: 4 brasileiros + 12 estrangeiros da base) e Mercosul (6 diretos + 8 na Preliminar)
   const foreignLib = base.participants.lib.slice(4);
   base.participants.lib = ["Corinthians", "Palmeiras", "Atlético Mineiro", "Flamengo", ...foreignLib].slice(0, 16);
   const foreignMer = base.participants.mer.slice(2);
   base.participants.mer = ["Vitória", "São Paulo", ...foreignMer].slice(0, 6);
 
-  // Ranking Técnico Oficial 2000 (72 clubes únicos, sem duplicatas)
   const rank2000 = [...base.participants.sa, ...base.participants.sb, ...sc2000];
   base.technicalRanking = rank2000;
-
-  // Paulista A1 2000 (16 clubes)
   base.participants.pau = [
     "Corinthians", "São Paulo", "Ponte Preta", "Guarani", "Palmeiras",
     "Santos", "Portuguesa", "Botafogo-SP", "São Caetano", "XV de Piracicaba",
@@ -113,7 +82,6 @@ export function buildSeason2000State(current: State): State {
     "Mogi Mirim",
   ];
 
-  // Principais Estaduais A1 de 2000 (exatos conforme planilha)
   base.participants.stateLeagues = {
     ...(base.participants.stateLeagues ?? {}),
     SP: [...base.participants.pau],
@@ -123,7 +91,6 @@ export function buildSeason2000State(current: State): State {
     PR: ["Atlético Paranaense", "Coritiba", "Paraná", "Londrina", "Rio Branco-PR", "Malutrom", "União Bandeirante", "Ponta Grossa"],
   };
 
-  // Segundas Divisões Estaduais (16 clubes cada) de 2000
   const extP = base.participants as typeof base.participants & {
     stateSecondLeagues?: Record<string, string[]>;
     paulistaA3?: string[];
@@ -157,11 +124,8 @@ export function buildSeason2000State(current: State): State {
 
   const normalized = normalizeState(base);
   normalized.technicalRanking = rank2000;
-
-  // Gera todas as competições (Paulista, Estaduais, Série C, Libertadores 16 clubes, Mercosul Preliminar + Grupos, Ligas Estrangeiras)
   generateSeason(normalized);
 
-  // Copa do Brasil 2000: 64 clubes diretos (sem Preliminar), excluindo Libertadores/Mercosul + Castanhal e Unibol Pernambuco
   normalized.fixtures = normalized.fixtures.filter((f) => f.comp !== "CDB");
   const contOut = new Set([...normalized.participants.lib, ...normalized.participants.mer, ...normalized.participants.merPre]);
   const excludedSC = new Set(["Castanhal", "Unibol Pernambuco"]);
@@ -180,7 +144,11 @@ export function buildSeason2000State(current: State): State {
     normalized.fixtures.push({ id: `${tie}|6`, date: 6, comp: "CDB", stage: "F1", home: better, away: worse, tie, leg: 2, seed: better });
   }
 
-  // Simula Data 1 pronta para revisão com os Gols Históricos 70s
+  delete (normalized as State & { foreignWorld?: unknown }).foreignWorld;
+  normalized.fixtures = normalized.fixtures.filter((f) => !(f.comp as string).startsWith("FL_") && !(f.comp as string).startsWith("FC_") && f.comp !== "UCL" && f.comp !== "UEFA" && f.comp !== "ITOTO");
+  ensureForeignWorld(normalized);
+  generateForeignSeason(normalized);
+
   ensureHistoricalGoals(normalized).usedKeys = {};
   simulateRound(normalized, 1);
 
