@@ -14,7 +14,7 @@ export interface WorldCareerSlot {
   number?: number;
   paralelo70s?: string;
   paralelo00s?: string;
-  origin?: "" | "emp." | "VE";
+  origin?: "" | "emp." | "VE" | "Base";
   parentClub?: string;
   j?: number;
   g?: number;
@@ -52,7 +52,7 @@ export interface WorldTransferRow {
   name00s: string;
   position: string;
   otherClub: string;
-  kind: "definitivo" | "emp." | "VE" | "ret. emp." | "devolvido";
+  kind: "definitivo" | "emp." | "VE" | "Base" | "ret. emp." | "devolvido";
 }
 
 export interface WorldDbState {
@@ -74,7 +74,8 @@ export const OGOL_CLUB_ALIASES: Record<string, string> = {
   "goiás ec": "Goiás", "aa ponte preta": "Ponte Preta", "guarani fc": "Guarani",
   "associação portuguesa de desportos": "Portuguesa", "ad são caetano": "São Caetano",
   "criciúma ec": "Criciúma", "figueirense fc": "Figueirense", "avaí fc": "Avaí",
-  "paraná clube": "Paraná", "américa fc (rn)": "América-RN", "américa mineiro": "América-MG",
+  "paraná clube": "Paraná", "américa fc (rn)": "América-RN", "américa mineiro": "América Mineiro",
+  "river-pi": "River-PI", "ríver-pi": "River-PI", "river atlético clube": "River-PI", "ríver atlético clube": "River-PI",
   "real madrid cf": "Real Madrid", "fc barcelona": "Barcelona", "sevilla fc": "Sevilla",
   "valencia cf": "Valencia", "club atlético de madrid": "Atlético de Madrid",
   "fc internazionale": "Internazionale", "ac milan": "Milan", "as roma": "Roma",
@@ -372,18 +373,25 @@ export function allKnownClubs(s: State): string[] {
   return [...set].filter((c) => c && c !== "TBD").sort((a, b) => a.localeCompare(b, "pt-BR"));
 }
 
+function foldClubStr(str: string): string {
+  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
 export function resolveOgolClub(s: State, rawName: string): { club: string | null; unmatched: string } {
   const clean = rawName.replace(/\s+/g, " ").trim();
   if (!clean) return { club: null, unmatched: "" };
   const wdb = ensureWorldDb(s);
   const key = clean.toLowerCase();
+  const keyFold = foldClubStr(clean);
   if (wdb.ogolClubMap[key]) return { club: wdb.ogolClubMap[key]!, unmatched: "" };
+  if (wdb.ogolClubMap[keyFold]) return { club: wdb.ogolClubMap[keyFold]!, unmatched: "" };
   if (OGOL_CLUB_ALIASES[key]) return { club: OGOL_CLUB_ALIASES[key]!, unmatched: "" };
+  if (OGOL_CLUB_ALIASES[keyFold]) return { club: OGOL_CLUB_ALIASES[keyFold]!, unmatched: "" };
   const known = allKnownClubs(s);
-  const exact = known.find((c) => c.toLowerCase() === key);
+  const exact = known.find((c) => foldClubStr(c) === keyFold);
   if (exact) return { club: exact, unmatched: "" };
-  const base = key.replace(/-[a-z]{2}$/, "").replace(/\b(fc|ec|sc|ac|ca|cd|cf|cr|se|aa|ad)\b/g, "").trim();
-  const fuzzy = known.find((c) => c.toLowerCase().replace(/-[a-z]{2}$/, "").trim() === base);
+  const base = keyFold.replace(/-[a-z]{2}$/, "").replace(/\b(fc|ec|sc|ac|ca|cd|cf|cr|se|aa|ad)\b/g, "").trim();
+  const fuzzy = known.find((c) => foldClubStr(c).replace(/-[a-z]{2}$/, "").trim() === base);
   if (fuzzy) return { club: fuzzy, unmatched: "" };
   return { club: null, unmatched: clean };
 }
@@ -464,12 +472,12 @@ export function clubSemesterRoster(s: State, club: string, year: number, semeste
     const prior = [...ath.career]
       .filter((c) => c.year < y || (c.year === y && c.semester < sem))
       .sort((a, b) => b.year - a.year || b.semester - a.semester)[0];
-    if (!prior || prior.club === "(Sem Clube)") return prior;
+    if (!prior) return undefined;
     return {
       ...prior,
       year: y,
       semester: sem,
-      origin: prior.origin === "emp." ? "emp." : "",
+      origin: prior.origin === "emp." ? "emp." : prior.origin === "Base" ? "Base" : "",
       ...(prior.origin === "emp." && prior.parentClub ? { parentClub: prior.parentClub } : {}),
     };
   };
@@ -497,8 +505,8 @@ export function clubSemesterRoster(s: State, club: string, year: number, semeste
         transfers.push({
           year, semester, direction: "in", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "",
           position: ath.cmPosText || ath.sector,
-          otherClub: isLoanedIn ? (cur.parentClub || prev?.club || "Base / Livre") : wasLoanedToPrev ? prev!.club : (prev?.club || "Base / Livre"),
-          kind: isLoanedIn ? "emp." : wasLoanedToPrev ? "ret. emp." : cur.origin === "VE" ? "VE" : "definitivo",
+          otherClub: cur.origin === "Base" ? "Base" : isLoanedIn ? (cur.parentClub || prev?.club || "Base / Livre") : wasLoanedToPrev ? prev!.club : (prev?.club || "Base / Livre"),
+          kind: cur.origin === "Base" ? "Base" : isLoanedIn ? "emp." : wasLoanedToPrev ? "ret. emp." : cur.origin === "VE" ? "VE" : "definitivo",
         });
       }
     }
