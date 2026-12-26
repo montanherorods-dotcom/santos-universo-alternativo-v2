@@ -306,7 +306,38 @@ const EXTRA_UF_MAP: Record<string, string> = {
   "Bragantino": "SP", "São Caetano": "SP", "Paulista": "SP", "Juventus-SP": "SP", "União São João": "SP", "XV de Piracicaba": "SP", "Botafogo-SP": "SP",
 };
 
-export function clubLocationInfo(club: string): { country: string; continent: string; state: string; division: string } {
+const FULL_UF_MAP: Record<string, string> = {
+  "Atlético Mineiro": "MG", "América Mineiro": "MG", "Cruzeiro": "MG", "Villa Nova-MG": "MG",
+  "Democrata-GV": "MG", "Mamoré": "MG", "Rio Branco de Andradas": "MG", "Ipatinga": "MG",
+  "URT": "MG", "Uberlândia": "MG", "Caldense": "MG", "Guarani-MG": "MG", "Atlético-TC": "MG",
+  "Atl. Três Corações": "MG", "Minas Futebol": "MG", "Tupi": "MG", "Valeriodoce": "MG", "Uberaba": "MG",
+  "Atlético Paranaense": "PR", "Coritiba": "PR", "Paraná": "PR", "Londrina": "PR",
+  "Prudentópolis": "PR", "Matsubara": "PR", "Toledo": "PR", "Nacional-PR": "PR", "Nacional PR": "PR",
+  "Operário-PR": "PR", "Operário Ferroviário": "PR", "Portuguesa Londrinense": "PR",
+  "Roma Apucarana": "PR", "Apucarana": "PR", "Engenheiro Beltrão": "PR", "Francisco Beltrão": "PR",
+  "Auritânia PR": "PR", "Rio Branco-PR": "PR", "Malutrom": "PR", "União Bandeirante": "PR", "Ponta Grossa": "PR",
+  "Internacional": "RS", "Grêmio": "RS", "Juventude": "RS", "Caxias": "RS", "GE Brasil": "RS",
+  "15 de Novembro": "RS", "Esportivo": "RS", "Santa Cruz-RS": "RS", "Bagé": "RS", "Gaúcho": "RS",
+  "Guarani V. Aires": "RS", "Guarany de Bagé": "RS", "Inter SM": "RS", "Passo Fundo": "RS",
+  "Pelotas": "RS", "Veranópolis": "RS", "Rio Grande": "RS", "Santo Ângelo": "RS", "São Luiz": "RS",
+  "Avenida": "RS", "Novo Hamburgo": "RS", "Palmeirense": "RS", "Taquariense": "RS",
+  "Botafogo": "RJ", "Flamengo": "RJ", "Fluminense": "RJ", "Vasco": "RJ", "Bangu": "RJ",
+  "Americano": "RJ", "Olaria": "RJ", "Itaperuna": "RJ", "Cardoso Moreira": "RJ", "Ceres": "RJ",
+  "Potiguar": "RN", "ABC": "RN", "América-RN": "RN",
+  "Desportiva Ferroviária": "ES", "Serra": "ES",
+  "Vila Nova": "GO", "Goiás": "GO", "Atlético Goianiense": "GO", "Anapolina": "GO", "Goiânia": "GO",
+  "Sampaio Corrêa": "MA", "Moto Club": "MA", "Sergipe": "SE", "Itabaiana": "SE",
+  "Unibol Pernambuco": "PE", "Santa Cruz": "PE", "Sport": "PE", "Náutico": "PE",
+  "Castanhal": "PA", "Remo": "PA", "Paysandu": "PA", "Tuna Luso": "PA",
+  "São Raimundo-AM": "AM", "Rio Negro-AM": "AM", "Ypiranga-AP": "AP",
+  "Picos": "PI", "River-PI": "PI", "Juventude-MT": "MT", "Botafogo-PB": "PB", "CSA": "AL", "CRB": "AL",
+  "Lages SC": "SC", "Figueirense": "SC", "Criciúma": "SC", "Avaí": "SC", "Joinville": "SC",
+  "Atlético Sorocaba": "SP", "Catanduvense": "SP", "Linense": "SP", "XV de Piracicaba": "SP",
+  "Bragantino": "SP", "São Caetano": "SP", "Paulista": "SP", "São José": "SP", "Ituano": "SP",
+  "Juventus-SP": "SP", "União São João": "SP", "Botafogo-SP": "SP",
+};
+
+export function clubLocationInfo(club: string, s?: State): { country: string; continent: string; state: string; division: string } {
   if (club === "(Sem Clube)") return { country: "—", continent: "—", state: "—", division: "Livre" };
   const fCode = foreignCountryOf(club);
   if (fCode) {
@@ -315,7 +346,18 @@ export function clubLocationInfo(club: string): { country: string; continent: st
     return { country: spec?.name ?? fCode, continent: spec?.region ?? "FIFA", state: "—", division: div };
   }
   const canonical = canonicalClubName(club);
-  const uf = EXTRA_UF_MAP[canonical] ?? EXTRA_UF_MAP[club] ?? stateOf(canonical) ?? stateOf(club);
+  let uf = FULL_UF_MAP[canonical] ?? FULL_UF_MAP[club] ?? EXTRA_UF_MAP[canonical] ?? stateOf(canonical) ?? stateOf(club);
+  if (!uf && s) {
+    for (const [code, list] of Object.entries(s.participants.stateLeagues ?? {})) {
+      if (list.includes(canonical) || list.includes(club)) { uf = code; break; }
+    }
+    if (!uf) {
+      const extP = s.participants as typeof s.participants & { stateSecondLeagues?: Record<string, string[]> };
+      for (const [code, list] of Object.entries(extP.stateSecondLeagues ?? {})) {
+        if (list.includes(canonical) || list.includes(club)) { uf = code; break; }
+      }
+    }
+  }
   return { country: "Brasil", continent: "CONMEBOL", state: uf || "—", division: "Brasil" };
 }
 
