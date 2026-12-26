@@ -155,7 +155,7 @@ export const UEFA_LEAGUES_2007: ForeignLeagueSpec[] = [
   {
     code: "POR", name: "Portugal", iso: "PT", region: "UEFA", detailed: true,
     divA: ["Porto", "Sporting", "Benfica", "Braga", "Belenenses", "Paços de Ferreira", "União de Leiria", "Nacional-POR", "Estrela Amadora", "Boavista", "Marítimo", "Naval", "Académica", "Vitória de Setúbal", "Beira-Mar", "Desportivo das Aves"],
-    divB: ["Leixões", "Vitória de Guimarães", "Rio Ave", "Santa Clara", "Gondomar", "Feirense", "Varzim", "Penafiel", "Olhanense", "Estoril", "Trofense", "Gil Vicente", "Vizela", "Portimonense", "Fátima", "Freamunde"],
+    divB: ["Leixões", "Vitória de Guimarães", "Rio Ave", "Santa Clara", "Gondomar", "Feirense", "Varzim", "Penafiel", "Olhanense", "Estoril", "Trofense", "Gil Vicente", "Vizela", "Portimonense", "Académico de Viseu", "Freamunde"],
   },
   {
     code: "NED", name: "Holanda", iso: "NL", region: "UEFA", detailed: true,
