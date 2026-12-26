@@ -258,6 +258,11 @@ const DUPLICATE_FIX_MAP: Record<string, string> = {
   "Mesquita-RJ": "Mesquita",
   "Castanhal-PA": "Castanhal",
   "Picos-PI": "Picos",
+  "Brasil de Pelotas": "GE Brasil",
+  "Vila Nova-GO": "Vila Nova",
+  "Sampaio Corrêa-MA": "Sampaio Corrêa",
+  "Atlético-PR": "Atlético Paranaense",
+  "ABC-RN": "ABC",
 };
 
 function sanitizeClub2000(raw: string): string {
@@ -268,7 +273,7 @@ function sanitizeClub2000(raw: string): string {
 const FULL_UF_MAP: Record<string, string> = {
   "Atlético Mineiro": "MG", "América Mineiro": "MG", "Cruzeiro": "MG", "Villa Nova-MG": "MG",
   "Democrata-GV": "MG", "Mamoré": "MG", "Rio Branco de Andradas": "MG", "Ipatinga": "MG",
-  "URT": "MG", "Uberlândia": "MG", "Caldense": "MG", "Guarani-MG": "MG", "Atlético-TC": "MG",
+  "URT": "MG", "Uberlândia": "MG", "Caldense": "MG", "Guarani-MG": "MG", "Atlético-TC": "MG", "América-TO": "MG",
   "Atl. Três Corações": "MG", "Minas Futebol": "MG", "Tupi": "MG", "Valeriodoce": "MG", "Uberaba": "MG",
   "Atlético Paranaense": "PR", "Coritiba": "PR", "Paraná": "PR", "Londrina": "PR",
   "Prudentópolis": "PR", "Matsubara": "PR", "Toledo": "PR", "Nacional-PR": "PR", "Nacional PR": "PR",
