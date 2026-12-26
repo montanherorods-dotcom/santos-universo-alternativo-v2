@@ -144,7 +144,7 @@ export function athleteDisplayInfo(ath: WorldAthlete, slot?: WorldCareerSlot): {
   const n70 = (slot?.paralelo70s ?? ath.name70s ?? "").trim();
   const n00 = (slot?.paralelo00s ?? ath.name00s ?? "").trim();
   const isPending = !n00;
-  const isLoaned = slot?.origin === "emp." || Boolean(slot?.parentClub && slot.parentClub !== slot.club);
+  const isLoaned = slot?.origin === "emp.";
   return { label: n00 || n70 || "—", isPending, isLoaned };
 }
 
@@ -454,12 +454,12 @@ export function saveGlobalSumula(s: State, fixtureId: string, sm: Sumula) {
 }
 
 export function clubSemesterRoster(s: State, club: string, year: number, semester: Semester): {
-  roster: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot; isLoanedIn: boolean; missingParallel: boolean; signedFrom?: string }>;
+  roster: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot; isLoanedIn: boolean; missingParallel: boolean; signedFrom?: string; isLoanReturn?: boolean }>;
   loanedOut: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot }>;
   transfers: WorldTransferRow[];
 } {
   const wdb = ensureWorldDb(s);
-  const roster: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot; isLoanedIn: boolean; missingParallel: boolean; signedFrom?: string }> = [];
+  const roster: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot; isLoanedIn: boolean; missingParallel: boolean; signedFrom?: string; isLoanReturn?: boolean }> = [];
   const loanedOut: Array<{ athlete: WorldAthlete; slot: WorldCareerSlot }> = [];
   const transfers: WorldTransferRow[] = [];
 
@@ -492,14 +492,16 @@ export function clubSemesterRoster(s: State, club: string, year: number, semeste
     const missingParallel = !n00;
 
     if (cur && cur.club === club) {
-      const isLoanedIn = cur.origin === "emp." || Boolean(cur.parentClub && cur.parentClub !== club);
+      const isLoanedIn = cur.origin === "emp.";
+      const promotedFromBase = Boolean(prev && prev.club === club && prev.origin === "Base" && cur.origin !== "Base");
+      const effectiveSlot: WorldCareerSlot = promotedFromBase && !cur.origin ? { ...cur, origin: "Base" } : cur;
       const isNewArrival = !prev || prev.club !== club;
       const wasLoanedToPrev = Boolean(prev && prev.origin === "emp." && prev.parentClub === club);
       const signedFrom = isNewArrival
         ? (isLoanedIn ? (cur.parentClub || prev?.club || "") : wasLoanedToPrev ? prev!.club : (prev?.club && prev.club !== "(Sem Clube)" ? prev.club : ""))
         : undefined;
 
-      roster.push({ athlete: ath, slot: cur, isLoanedIn, missingParallel, ...(signedFrom ? { signedFrom } : {}) });
+      roster.push({ athlete: ath, slot: effectiveSlot, isLoanedIn, missingParallel, ...(signedFrom ? { signedFrom } : {}), ...(wasLoanedToPrev ? { isLoanReturn: true } : {}) });
 
       if (isNewArrival && club !== "(Sem Clube)") {
         transfers.push({
