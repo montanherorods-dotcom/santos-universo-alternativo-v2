@@ -332,7 +332,7 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
                         </tr>
                       </thead>
                       <tbody>
-                        {rows.map(({ athlete, slot, isLoanedIn, missingParallel, signedFrom }) => {
+                        {rows.map(({ athlete, slot, isLoanedIn, missingParallel, signedFrom, isLoanReturn }) => {
                           const n70 = slot.paralelo70s ?? athlete.name70s;
                           const n00 = slot.paralelo00s ?? athlete.name00s;
                           const shirtNum = slot.number ?? athlete.number;
@@ -351,7 +351,10 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
                                 ) : slot.origin === "emp." ? (
                                   <>emp.{slot.parentClub && <> (<button onClick={() => onOpenClub(slot.parentClub!, year, semester)} className="text-primary underline">{slot.parentClub}</button>)</>}</>
                                 ) : signedFrom ? (
-                                  <button onClick={() => onOpenClub(signedFrom, year, semester)} className="text-primary hover:underline">{signedFrom}</button>
+                                  <>
+                                    <button onClick={() => onOpenClub(signedFrom, year, semester)} className="text-primary hover:underline">{signedFrom}</button>
+                                    {(isLoanReturn || slot.origin === "VE") && <span className="ml-1 font-semibold">VE</span>}
+                                  </>
                                 ) : (
                                   slot.origin || "—"
                                 )}
