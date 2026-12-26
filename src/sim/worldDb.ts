@@ -190,6 +190,16 @@ const CANONICAL_CLUB_MAP: Record<string, string> = {
   "Bragantino-SP": "Bragantino",
   "ABC-RN": "ABC",
   "America": "América-RJ",
+  "Castanhal-PA": "Castanhal",
+  "Picos-PI": "Picos",
+  "São José-SP": "São José",
+  "Audax-RJ": "Ceres",
+  "Mesquita-RJ": "Mesquita",
+  "Duque de Caxias": "Duque Caxiense",
+  "Amadense-SE B": "Riachuelo-SE",
+  "Guarani-VA": "Guarani V. Aires",
+  "Guarany Bagé": "Guarany de Bagé",
+  "Inter-SM": "Inter SM",
   "America-RJ": "América-RJ",
   "Portuguesa-SP": "Portuguesa",
   "Corinthians-SP": "Corinthians",
@@ -234,21 +244,31 @@ export function canonicalClubName(raw: string): string {
 }
 
 export function allKnownClubs(s: State): string[] {
+  const extP = s.participants as typeof s.participants & {
+    stateSecondLeagues?: Record<string, string[]>;
+    paulistaA3?: string[];
+  };
+  const customA2 = extP.stateSecondLeagues ?? {};
+  const fallbackA2 = ensureStateSecondDivisions(s.participants);
+  const allA2Clubs = Object.keys({ ...fallbackA2, ...customA2 }).flatMap((uf) =>
+    customA2[uf]?.length === 16 ? customA2[uf]! : (fallbackA2[uf] ?? []),
+  );
+  const allA3Clubs = extP.paulistaA3?.length === 16 ? extP.paulistaA3 : ensurePaulistaA3(s.participants);
+
   const rawList = [
     ...s.participants.sa, ...s.participants.sb, ...s.participants.scReleg,
     ...s.participants.scReps.map((r) => r.team),
     ...s.participants.pau, ...s.participants.lib, ...s.participants.mer, ...s.participants.merPre,
     ...Object.values(s.participants.stateLeagues ?? {}).flat(),
     ...Object.values(ensureStateLeagues(s.participants)).flat(),
-    ...Object.values(ensureStateSecondDivisions(s.participants)).flat(),
-    ...ensurePaulistaA3(s.participants),
+    ...allA2Clubs,
+    ...allA3Clubs,
     ...ALL_FOREIGN_LEAGUES.flatMap((l) => [...l.divA, ...l.divB]),
-    ...s.fixtures.flatMap((f) => [f.home, f.away]),
   ];
   const set = new Set<string>();
   for (const c of rawList) {
     const norm = canonicalClubName(c);
-    if (norm && norm !== "TBD") set.add(norm);
+    if (norm && norm !== "TBD" && !/\s+B$/.test(norm)) set.add(norm);
   }
   return [...set].sort((a, b) => a.localeCompare(b, "pt-BR"));
 }
