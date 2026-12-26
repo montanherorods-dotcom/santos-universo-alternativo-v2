@@ -346,7 +346,9 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
                               <td className="p-1 font-mono">{athlete.cmPosText}</td>
                               <td className="p-1">{athlete.country}</td>
                               <td className="p-1">
-                                {slot.origin === "emp." ? (
+                                {slot.origin === "Base" ? (
+                                  <span className="font-semibold text-emerald-400">Base</span>
+                                ) : slot.origin === "emp." ? (
                                   <>emp.{slot.parentClub && <> (<button onClick={() => onOpenClub(slot.parentClub!, year, semester)} className="text-primary underline">{slot.parentClub}</button>)</>}</>
                                 ) : signedFrom ? (
                                   <button onClick={() => onOpenClub(signedFrom, year, semester)} className="text-primary hover:underline">{signedFrom}</button>
