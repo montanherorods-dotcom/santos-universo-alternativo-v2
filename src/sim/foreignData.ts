@@ -130,7 +130,7 @@ export const UEFA_LEAGUES_2007: ForeignLeagueSpec[] = [
   {
     code: "ESP", name: "Espanha", iso: "ES", region: "UEFA", detailed: true,
     divA: ["Real Madrid", "Barcelona", "Sevilla", "Valencia", "Villarreal", "Zaragoza", "Atlético de Madrid", "Recreativo Huelva", "Getafe", "Racing Santander", "Espanyol", "Mallorca", "Deportivo La Coruña", "Osasuna", "Levante", "Athletic Bilbao"],
-    divB: ["Real Valladolid", "Almería", "Real Murcia", "Celta de Vigo", "Real Sociedad", "Gimnàstic", "Cádiz", "Albacete", "Tenerife", "Numancia", "Xerez", "Ciudad de Murcia", "Sporting Gijón", "Castellón", "Poli Ejido", "Alavés"],
+    divB: ["Real Valladolid", "Almería", "Real Murcia", "Celta de Vigo", "Real Sociedad", "Gimnàstic", "Cádiz", "Albacete", "Tenerife", "Numancia", "Real Betis", "Ciudad de Murcia", "Sporting Gijón", "Castellón", "Poli Ejido", "Alavés"],
   },
   {
     code: "ITA", name: "Itália", iso: "IT", region: "UEFA", detailed: true,
