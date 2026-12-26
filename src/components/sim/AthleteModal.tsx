@@ -135,7 +135,14 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
 
   const updateSlot = (idx: number, patch: Partial<WorldCareerSlot>) => {
     setCareer((prev) => {
-      const updated = prev.map((row, i) => (i === idx ? { ...row, ...patch } : row));
+      const updated = prev.map((row, i) => {
+        if (i !== idx) return row;
+        const merged: WorldCareerSlot = { ...row, ...patch };
+        if (patch.origin !== undefined && patch.origin !== "emp.") {
+          delete merged.parentClub;
+        }
+        return merged;
+      });
       return patch.year !== undefined || patch.semester !== undefined ? sortCareer(updated) : updated;
     });
   };
@@ -146,9 +153,11 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
     const dedup = new Map<string, WorldCareerSlot>();
     for (const row of career) {
       if (!row.club) continue;
-      const key = `${row.year}|${row.semester}`;
+      const normalizedRow: WorldCareerSlot = { ...row };
+      if (normalizedRow.origin !== "emp.") delete normalizedRow.parentClub;
+      const key = `${normalizedRow.year}|${normalizedRow.semester}`;
       const prev = dedup.get(key);
-      if (!prev || (row.j ?? 0) >= (prev.j ?? 0)) dedup.set(key, row);
+      if (!prev || (normalizedRow.j ?? 0) >= (prev.j ?? 0)) dedup.set(key, normalizedRow);
     }
     const cleanCareer = [...dedup.values()].sort((a, b) => b.year - a.year || b.semester - a.semester);
 
