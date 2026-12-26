@@ -118,7 +118,7 @@ export function WorldNavProvider({ children }: { children: ReactNode }) {
                       onClick={() => {
                         const header = "Clube;Pais;Continente;Estado;Divisao";
                         const rows = knownClubs.map((c) => {
-                          const loc = clubLocationInfo(c);
+                          const loc = clubLocationInfo(c, s);
                           const div = clubDivisionInState(s, c);
                           return `${c};${loc.country};${loc.continent};${loc.state};${div}`;
                         });
