@@ -118,7 +118,15 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
           if (oid) db.ogolAthleteMap[oid] = ath.id;
           const idx = ath.career.findIndex((c) => c.year === year && c.semester === semester);
           if (idx >= 0 && ath.career[idx]!.club !== club) continue;
-          const slot = { year, semester, club, number: p.number || ath.number, paralelo70s: ath.name70s, paralelo00s: ath.name00s, origin: p.isLoaned ? ("emp." as const) : ("" as const), j: 0, g: 0 };
+          const prevClubSlot = [...ath.career]
+            .filter((c) => c.club === club && (c.year < year || (c.year === year && c.semester < semester)))
+            .sort((a, b) => b.year - a.year || b.semester - a.semester)[0];
+          const keptNumber = idx >= 0
+            ? (ath.career[idx]!.number ?? 0)
+            : prevClubSlot
+              ? (prevClubSlot.number ?? 0)
+              : 0;
+          const slot = { year, semester, club, number: keptNumber, paralelo70s: ath.name70s, paralelo00s: ath.name00s, origin: p.isLoaned ? ("emp." as const) : ("" as const), j: 0, g: 0 };
           if (idx >= 0) ath.career[idx] = { ...ath.career[idx]!, ...slot };
           else ath.career.push(slot);
         }
@@ -339,7 +347,32 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
                           const nameColor = isLoanedIn ? "text-blue-400 font-bold" : missingParallel ? "text-red-500 font-bold" : "text-foreground font-semibold";
                           return (
                             <tr key={athlete.id} className="border-b border-border/40 hover:bg-muted/30">
-                              <td className="p-1 font-mono">{shirtNum}</td>
+                              <td className="p-1 font-mono">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={99}
+                                  placeholder="—"
+                                  className="field w-12 py-0.5 px-1 text-center font-mono text-[11px]"
+                                  value={shirtNum > 0 ? shirtNum : ""}
+                                  onChange={(e) => {
+                                    const nextNum = Math.max(0, Number(e.target.value) || 0);
+                                    update((d) => {
+                                      const db = ensureWorldDb(d);
+                                      const targetAth = db.athletes.find((a) => a.id === athlete.id);
+                                      if (!targetAth) return;
+                                      const exactIdx = targetAth.career.findIndex((c) => c.year === year && c.semester === semester);
+                                      if (exactIdx >= 0) {
+                                        targetAth.career[exactIdx] = { ...targetAth.career[exactIdx]!, number: nextNum };
+                                      } else {
+                                        targetAth.career.push({ ...slot, year, semester, number: nextNum });
+                                        targetAth.career.sort((a, b) => b.year - a.year || b.semester - a.semester);
+                                      }
+                                      persistWorldDb(db);
+                                    });
+                                  }}
+                                />
+                              </td>
                               <td className="p-1"><button onClick={() => onOpenAthlete(athlete.id, year, semester)} className={`underline-offset-2 hover:underline text-left ${nameColor}`}>{n70 || "—"}</button></td>
                               <td className="p-1"><button onClick={() => onOpenAthlete(athlete.id, year, semester)} className="hover:underline text-left">{n00 || "—"}</button></td>
                               <td className="p-1">{playerAge(athlete.birthYear, year, semester)}</td>
@@ -425,7 +458,13 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
                           <tr key={`${tr.athleteId}-${i}`} className="border-b border-border/40">
                             <td className="p-1"><button onClick={() => onOpenAthlete(tr.athleteId, year, semester)} className={`hover:underline text-left ${isPending ? "text-red-500 font-bold" : "font-semibold"}`}>{label}</button></td>
                             <td className="p-1 font-mono">{tr.position}</td>
-                            <td className="p-1"><button onClick={() => onOpenClub(tr.otherClub, year, semester)} className="text-primary hover:underline">{tr.otherClub}</button></td>
+                            <td className="p-1">
+                              {tr.otherClub === "Aposentadoria" || tr.otherClub === "Base" || tr.otherClub === "Base / Livre" || tr.otherClub === "(Sem Clube)" ? (
+                                <span className="text-muted-foreground font-semibold">{tr.otherClub}</span>
+                              ) : (
+                                <button onClick={() => onOpenClub(tr.otherClub, year, semester)} className="text-primary hover:underline">{tr.otherClub}</button>
+                              )}
+                            </td>
                             <td className="p-1">{tr.kind}</td>
                           </tr>
                         );
