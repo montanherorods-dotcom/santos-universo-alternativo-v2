@@ -257,19 +257,6 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
               }}
             />
           </label>
-          <label className="space-y-1">
-            <span className="font-semibold">Numeração ({refYear}/{refSem}º)</span>
-            <input
-              type="number"
-              className="field"
-              value={number}
-              onChange={(e) => {
-                const n = Number(e.target.value) || 0;
-                setNumber(n);
-                setCareer((prev) => prev.map((r) => (r.year === refYear && r.semester === refSem ? { ...r, number: n } : r)));
-              }}
-            />
-          </label>
           <label className="space-y-1"><span className="font-semibold">Ano Nascimento (+30)</span><input type="number" className="field" value={birthYear} onChange={(e) => setBirthYear(Number(e.target.value) || 1980)} /></label>
           <label className="space-y-1"><span className="font-semibold">País Nascimento</span><input className="field" value={country} onChange={(e) => setCountry(e.target.value)} /></label>
           <div className="space-y-1">
@@ -307,7 +294,7 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
                     <td className="p-1 text-center"><button type="button" title="Remover semestre" onClick={() => setCareer((p) => p.filter((_, i) => i !== idx))} className="rounded bg-destructive/15 px-1.5 py-0.5 text-destructive font-bold hover:bg-destructive/30">✕</button></td>
                     <td className="p-1"><input type="number" min={1999} className="field w-15 py-0.5 px-1 text-center text-[11px]" value={row.year} onChange={(e) => updateSlot(idx, { year: Number(e.target.value) })} /></td>
                     <td className="p-1"><select className="field w-12 py-0.5 px-1 text-[11px]" value={row.semester} onChange={(e) => updateSlot(idx, { semester: Number(e.target.value) as Semester })}><option value={1}>1º</option><option value={2}>2º</option></select></td>
-                    <td className="p-1"><input type="number" className="field w-11 py-0.5 px-1 text-center text-[11px]" value={row.number ?? number} onChange={(e) => updateSlot(idx, { number: Number(e.target.value) || 0 })} /></td>
+                    <td className="p-1"><input type="number" min={0} max={99} placeholder="—" className="field w-11 py-0.5 px-1 text-center text-[11px]" value={(row.number ?? 0) > 0 ? row.number : ""} onChange={(e) => updateSlot(idx, { number: Math.max(0, Number(e.target.value) || 0) })} /></td>
                     <td className="p-1">
                       <div className="flex items-center gap-1">
                         <button
