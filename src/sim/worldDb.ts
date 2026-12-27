@@ -506,14 +506,17 @@ export function clubSemesterRoster(s: State, club: string, year: number, semeste
     const p00 = (prev?.paralelo00s ?? ath.name00s).trim();
     const missingParallel = !n00;
 
-    if (cur && cur.club === club) {
+    const prevOwnerClub = prev?.origin === "emp." && prev.parentClub ? prev.parentClub : prev?.club;
+
+    if (cur && cur.club === club && cur.origin !== "Base") {
       const isLoanedIn = cur.origin === "emp.";
-      const promotedFromBase = Boolean(prev && prev.club === club && prev.origin === "Base" && cur.origin !== "Base");
+      const promotedFromBase = Boolean(prev && prev.club === club && prev.origin === "Base");
       const effectiveSlot: WorldCareerSlot = promotedFromBase && !cur.origin ? { ...cur, origin: "Base" } : cur;
-      const isNewArrival = !prev || prev.club !== club;
+      const isNewArrival = !prev || prev.club !== club || promotedFromBase;
       const wasLoanedToPrev = Boolean(prev && prev.origin === "emp." && prev.parentClub === club);
-      const signedFrom = isNewArrival
-        ? (isLoanedIn ? (cur.parentClub || prev?.club || "") : wasLoanedToPrev ? prev!.club : (prev?.club && prev.club !== "(Sem Clube)" ? prev.club : ""))
+      const realOriginClub = prevOwnerClub && prevOwnerClub !== "(Sem Clube)" ? prevOwnerClub : "";
+      const signedFrom = isNewArrival && !promotedFromBase
+        ? (isLoanedIn ? (cur.parentClub || realOriginClub) : wasLoanedToPrev ? prev!.club : realOriginClub)
         : undefined;
 
       roster.push({ athlete: ath, slot: effectiveSlot, isLoanedIn, missingParallel, ...(signedFrom ? { signedFrom } : {}), ...(wasLoanedToPrev ? { isLoanReturn: true } : {}) });
@@ -522,8 +525,8 @@ export function clubSemesterRoster(s: State, club: string, year: number, semeste
         transfers.push({
           year, semester, direction: "in", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "",
           position: ath.cmPosText || ath.sector,
-          otherClub: cur.origin === "Base" ? "Base" : isLoanedIn ? (cur.parentClub || prev?.club || "Base / Livre") : wasLoanedToPrev ? prev!.club : (prev?.club || "Base / Livre"),
-          kind: cur.origin === "Base" ? "Base" : isLoanedIn ? "emp." : wasLoanedToPrev ? "ret. emp." : cur.origin === "VE" ? "VE" : "definitivo",
+          otherClub: promotedFromBase ? "Base" : isLoanedIn ? (cur.parentClub || realOriginClub || "Base / Livre") : wasLoanedToPrev ? prev!.club : (realOriginClub || "Base / Livre"),
+          kind: promotedFromBase ? "Base" : isLoanedIn ? "emp." : wasLoanedToPrev ? "ret. emp." : cur.origin === "VE" ? "VE" : "definitivo",
         });
       }
     }
@@ -542,14 +545,25 @@ export function clubSemesterRoster(s: State, club: string, year: number, semeste
       }
     }
 
-    if (prev && prev.club === club && (!cur || cur.club !== club) && club !== "(Sem Clube)") {
+    // Clube detentor (ex.: Americano) quando o atleta estava emprestado no semestre anterior e foi negociado em definitivo para outro clube
+    if (prev && prev.origin === "emp." && prev.parentClub === club && cur && cur.club !== club && cur.parentClub !== club && club !== "(Sem Clube)") {
+      transfers.push({
+        year, semester, direction: "in", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "",
+        position: ath.cmPosText || ath.sector, otherClub: prev.club, kind: "ret. emp.",
+      });
+      transfers.push({
+        year, semester, direction: "out", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "",
+        position: ath.cmPosText || ath.sector, otherClub: cur.club || "(Sem Clube)", kind: cur.origin === "emp." ? "emp." : "definitivo",
+      });
+    }
+
+    if (prev && prev.club === club && prev.origin !== "Base" && (!cur || cur.club !== club) && club !== "(Sem Clube)") {
       const wasLoanedHere = prev.origin === "emp." && Boolean(prev.parentClub);
-      const returnedToOwner = wasLoanedHere && (cur?.club === prev.parentClub || cur?.parentClub === prev.parentClub);
       transfers.push({
         year, semester, direction: "out", athleteId: ath.id, name70s: p70 || "—", name00s: p00 || "",
         position: ath.cmPosText || ath.sector,
-        otherClub: returnedToOwner ? prev.parentClub! : (cur?.club || "(Sem Clube)"),
-        kind: returnedToOwner ? "devolvido" : cur?.origin === "emp." ? "emp." : "definitivo",
+        otherClub: wasLoanedHere ? prev.parentClub! : (cur?.club || "(Sem Clube)"),
+        kind: wasLoanedHere ? "devolvido" : cur?.origin === "emp." ? "emp." : "definitivo",
       });
     }
   }
