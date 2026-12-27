@@ -309,14 +309,21 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
                     <td className="p-1"><select className="field w-12 py-0.5 px-1 text-[11px]" value={row.semester} onChange={(e) => updateSlot(idx, { semester: Number(e.target.value) as Semester })}><option value={1}>1º</option><option value={2}>2º</option></select></td>
                     <td className="p-1"><input type="number" className="field w-11 py-0.5 px-1 text-center text-[11px]" value={row.number ?? number} onChange={(e) => updateSlot(idx, { number: Number(e.target.value) || 0 })} /></td>
                     <td className="p-1">
-                      <div className="flex items-center gap-0.5">
-                        <select className="field w-32 py-0.5 px-1 text-[11px]" value={row.club} onChange={(e) => updateSlot(idx, { club: e.target.value })}>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select>
-                        <button type="button" title="Pesquisa avançada de clube (País / Estado / Divisão)" onClick={() => setClubPicker({ rowIdx: idx, field: "club", query: "", country: "ALL", state: "ALL", division: "ALL" })} className="px-1 text-[11px] text-primary font-bold">🔍</button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          title="Selecionar clube (País / Estado / Divisão)"
+                          onClick={() => setClubPicker({ rowIdx: idx, field: "club", query: "", country: "ALL", state: "ALL", division: "ALL" })}
+                          className="field flex w-36 items-center justify-between py-0.5 px-1.5 text-left text-[11px] hover:border-gold-deep"
+                        >
+                          <span className="truncate">{row.club || "Selecionar..."}</span>
+                          <span className="ml-1 text-primary">🔍</span>
+                        </button>
                         {row.club && row.club !== "(Sem Clube)" && <button type="button" title="Abrir página do clube" onClick={() => onOpenClub(row.club, row.year, row.semester)} className="text-gold-deep underline font-bold">↗</button>}
                       </div>
                     </td>
                     <td className="p-1"><select className="field w-16 py-0.5 px-1 text-[11px]" value={row.origin ?? ""} onChange={(e) => updateSlot(idx, { origin: e.target.value as "" | "emp." | "VE" | "Base" })}><option value="">Normal</option><option value="emp.">emp.</option><option value="VE">VE</option><option value="Base">Base</option></select></td>
-                    <td className="p-1">{row.origin === "emp." ? <div className="flex items-center gap-0.5"><select className="field w-28 py-0.5 px-1 text-[11px]" value={row.parentClub ?? ""} onChange={(e) => updateSlot(idx, { parentClub: e.target.value })}><option value="">—</option>{clubs.map((c) => <option key={c} value={c}>{c}</option>)}</select><button type="button" title="Pesquisa avançada de clube origem" onClick={() => setClubPicker({ rowIdx: idx, field: "parentClub", query: "", country: "ALL", state: "ALL", division: "ALL" })} className="px-1 text-[11px] text-primary font-bold">🔍</button>{row.parentClub && <button type="button" title="Ir para emprestados" onClick={() => onOpenClub(row.parentClub!, row.year, row.semester, "ELENCO")} className="text-primary underline font-bold">↗</button>}</div> : <span className="text-muted-foreground">—</span>}</td>
+                    <td className="p-1">{row.origin === "emp." ? <div className="flex items-center gap-1"><button type="button" title="Selecionar clube de origem" onClick={() => setClubPicker({ rowIdx: idx, field: "parentClub", query: "", country: "ALL", state: "ALL", division: "ALL" })} className="field flex w-32 items-center justify-between py-0.5 px-1.5 text-left text-[11px] hover:border-gold-deep"><span className="truncate">{row.parentClub || "Selecionar..."}</span><span className="ml-1 text-primary">🔍</span></button>{row.parentClub && <button type="button" title="Ir para emprestados" onClick={() => onOpenClub(row.parentClub!, row.year, row.semester, "ELENCO")} className="text-primary underline font-bold">↗</button>}</div> : <span className="text-muted-foreground">—</span>}</td>
                     <td className="p-1"><input className="field w-24 py-0.5 px-1 text-[11px]" value={row.paralelo70s ?? name70s} onChange={(e) => updateSlot(idx, { paralelo70s: e.target.value })} /></td>
                     <td className="p-1"><input className="field w-24 py-0.5 px-1 text-[11px]" value={row.paralelo00s ?? name00s} onChange={(e) => updateSlot(idx, { paralelo00s: e.target.value })} /></td>
                     <td className="p-1"><input type="number" className="field w-11 py-0.5 px-1 text-center text-[11px]" value={row.j ?? 0} onChange={(e) => updateSlot(idx, { j: Number(e.target.value) })} /></td>
