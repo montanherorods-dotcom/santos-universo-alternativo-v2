@@ -159,7 +159,15 @@ export function ensureWorldDb(s: State): WorldDbState {
       if (raw) {
         const parsed = JSON.parse(raw) as WorldDbState;
         if (parsed && Array.isArray(parsed.athletes) && parsed.athletes.length > 0) {
+          let changed = false;
+          for (const ath of parsed.athletes) {
+            for (const slot of ath.career) {
+              if (slot.club === "Ríver-PI") { slot.club = "River-PI"; changed = true; }
+              if (slot.parentClub === "Ríver-PI") { slot.parentClub = "River-PI"; changed = true; }
+            }
+          }
           ext.worldDb = parsed;
+          if (changed) persistWorldDb(parsed);
         }
       }
     } catch {}
@@ -379,10 +387,10 @@ export function allKnownClubs(s: State): string[] {
   const byUf = buildExactStateStructure(s);
   const brClubs = Object.values(byUf).flatMap((st) => [...st.a1, ...st.a2, ...st.a3]);
   const set = new Set<string>([
-    ...brClubs,
+    ...brClubs.map(canonicalClubName),
     ...ALL_FOREIGN_LEAGUES.flatMap((l) => [...l.divA, ...l.divB]),
   ]);
-  const list = [...set].filter((c) => c && c !== "TBD").sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const list = [...set].filter((c) => c && c !== "TBD" && c !== "Ríver-PI").sort((a, b) => a.localeCompare(b, "pt-BR"));
   cachedKnownClubsRef = s.participants;
   cachedKnownClubsList = list;
   return list;
