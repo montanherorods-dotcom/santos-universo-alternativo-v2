@@ -131,13 +131,16 @@ export function rosterGroupOf(ath: WorldAthlete): RosterGroup {
 }
 
 const WORLD_DB_KEY = "santos-sim-worlddb-v1";
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function persistWorldDb(wdb: WorldDbState) {
-  try {
-    if (typeof localStorage !== "undefined") {
+  if (typeof localStorage === "undefined") return;
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    try {
       localStorage.setItem(WORLD_DB_KEY, JSON.stringify(wdb));
-    }
-  } catch {}
+    } catch {}
+  }, 200);
 }
 
 export function athleteDisplayInfo(ath: WorldAthlete, slot?: WorldCareerSlot): { label: string; isPending: boolean; isLoaned: boolean } {
@@ -315,7 +318,13 @@ function resolveBrazilUf(raw: string): string {
   return "";
 }
 
+let cachedStateRef: unknown = null;
+let cachedStateStruct: Record<string, { a1: string[]; a2: string[]; a3: string[] }> | null = null;
+let cachedKnownClubsRef: unknown = null;
+let cachedKnownClubsList: string[] | null = null;
+
 export function buildExactStateStructure(s: State): Record<string, { a1: string[]; a2: string[]; a3: string[] }> {
+  if (cachedStateRef === s.participants && cachedStateStruct) return cachedStateStruct;
   const extP = s.participants as typeof s.participants & {
     stateSecondLeagues?: Record<string, string[]>;
     paulistaA3?: string[];
@@ -360,17 +369,23 @@ export function buildExactStateStructure(s: State): Record<string, { a1: string[
 
     out[uf] = { a1, a2, a3 };
   }
+  cachedStateRef = s.participants;
+  cachedStateStruct = out;
   return out;
 }
 
 export function allKnownClubs(s: State): string[] {
+  if (cachedKnownClubsRef === s.participants && cachedKnownClubsList) return cachedKnownClubsList;
   const byUf = buildExactStateStructure(s);
   const brClubs = Object.values(byUf).flatMap((st) => [...st.a1, ...st.a2, ...st.a3]);
   const set = new Set<string>([
     ...brClubs,
     ...ALL_FOREIGN_LEAGUES.flatMap((l) => [...l.divA, ...l.divB]),
   ]);
-  return [...set].filter((c) => c && c !== "TBD").sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const list = [...set].filter((c) => c && c !== "TBD").sort((a, b) => a.localeCompare(b, "pt-BR"));
+  cachedKnownClubsRef = s.participants;
+  cachedKnownClubsList = list;
+  return list;
 }
 
 function foldClubStr(str: string): string {
