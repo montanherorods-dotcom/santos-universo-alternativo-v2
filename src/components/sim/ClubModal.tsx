@@ -4,7 +4,7 @@ import { fetchOgolHtml, parseOgolClubHtml, sectorFromCmLines } from "@/sim/ogolP
 import { useSim } from "@/sim/store";
 import {
   athleteDisplayInfo, clubAllFixtures, clubLocationInfo, clubSemesterRoster, clubVersusStats,
-  ensureWorldDb, extractOgolId, persistWorldDb, rosterGroupOf, sumulaForFixture,
+  countryCode3, ensureWorldDb, extractOgolId, persistWorldDb, rosterGroupOf, sumulaForFixture,
   type RosterGroup, type WorldAthlete,
 } from "@/sim/worldDb";
 
@@ -325,18 +325,18 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
               return (
                 <section key={sec} className="space-y-1">
                   <h4 className="text-xs font-bold uppercase text-gold-deep">{SECTOR_NAMES[sec]}</h4>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
+                  <div>
+                    <table className="w-full table-fixed text-xs">
                       <thead>
                         <tr className="border-b border-border text-left text-muted-foreground">
-                          <th className="p-1 cursor-pointer" onClick={() => toggleSort("number")}>Nº</th>
-                          <th className="p-1 cursor-pointer" onClick={() => toggleSort("name70s")}>Nome 70s</th>
-                          <th className="p-1 cursor-pointer" onClick={() => toggleSort("name00s")}>Nome 00s</th>
-                          <th className="p-1 cursor-pointer" onClick={() => toggleSort("age")}>Idade</th>
-                          <th className="p-1 cursor-pointer" onClick={() => toggleSort("pos")}>Posição</th>
-                          <th className="p-1 cursor-pointer" onClick={() => toggleSort("country")}>País</th>
+                          <th className="w-12 p-1 cursor-pointer" onClick={() => toggleSort("number")}>Nº</th>
+                          <th className="w-[22%] p-1 cursor-pointer" onClick={() => toggleSort("name70s")}>Nome 70s</th>
+                          <th className="w-[22%] p-1 cursor-pointer" onClick={() => toggleSort("name00s")}>Nome 00s</th>
+                          <th className="w-11 p-1 cursor-pointer" onClick={() => toggleSort("age")}>Idade</th>
+                          <th className="w-20 p-1 cursor-pointer" onClick={() => toggleSort("pos")}>Posição</th>
+                          <th className="w-12 p-1 cursor-pointer" onClick={() => toggleSort("country")}>País</th>
                           <th className="p-1">Origem</th>
-                          <th className="p-1 text-center">Excluir</th>
+                          <th className="w-12 p-1 text-center">Excluir</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -344,7 +344,8 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
                           const n70 = slot.paralelo70s ?? athlete.name70s;
                           const n00 = slot.paralelo00s ?? athlete.name00s;
                           const shirtNum = slot.number ?? athlete.number;
-                          const nameColor = isLoanedIn ? "text-blue-400 font-bold" : missingParallel ? "text-red-500 font-bold" : "text-foreground font-semibold";
+                          const name70Color = missingParallel ? "text-red-500 font-bold" : "text-foreground font-semibold";
+                          const name00Color = isLoanedIn ? "text-blue-400 font-bold" : "text-foreground";
                           return (
                             <tr key={athlete.id} className="border-b border-border/40 hover:bg-muted/30">
                               <td className="p-1 font-mono">
@@ -353,7 +354,7 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
                                   min={0}
                                   max={99}
                                   placeholder="—"
-                                  className="field w-12 py-0.5 px-1 text-center font-mono text-[11px]"
+                                  className="field w-10 py-0.5 px-1 text-center font-mono text-[11px]"
                                   value={shirtNum > 0 ? shirtNum : ""}
                                   onChange={(e) => {
                                     const nextNum = Math.max(0, Number(e.target.value) || 0);
@@ -373,11 +374,11 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
                                   }}
                                 />
                               </td>
-                              <td className="p-1"><button onClick={() => onOpenAthlete(athlete.id, year, semester)} className={`underline-offset-2 hover:underline text-left ${nameColor}`}>{n70 || "—"}</button></td>
-                              <td className="p-1"><button onClick={() => onOpenAthlete(athlete.id, year, semester)} className="hover:underline text-left">{n00 || "—"}</button></td>
+                              <td className="p-1 truncate"><button onClick={() => onOpenAthlete(athlete.id, year, semester)} className={`underline-offset-2 hover:underline text-left truncate max-w-full ${name70Color}`}>{n70 || "—"}</button></td>
+                              <td className="p-1 truncate"><button onClick={() => onOpenAthlete(athlete.id, year, semester)} className={`hover:underline text-left truncate max-w-full ${name00Color}`}>{n00 || "—"}</button></td>
                               <td className="p-1">{playerAge(athlete.birthYear, year, semester)}</td>
-                              <td className="p-1 font-mono">{athlete.cmPosText}</td>
-                              <td className="p-1">{athlete.country}</td>
+                              <td className="p-1 font-mono truncate">{athlete.cmPosText}</td>
+                              <td className="p-1 font-mono">{countryCode3(athlete.country)}</td>
                               <td className="p-1">
                                 {slot.origin === "Base" ? (
                                   <span className="font-semibold text-emerald-400">Base</span>
@@ -431,9 +432,16 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
                   <tbody>
                     {loanedOut.map(({ athlete, slot }) => {
                       const disp = athleteDisplayInfo(athlete, slot);
+                      const n70 = (slot.paralelo70s ?? athlete.name70s).trim();
+                      const n00 = (slot.paralelo00s ?? athlete.name00s).trim();
                       return (
                         <tr key={athlete.id} className="border-b border-border/40">
-                          <td className="p-1"><button onClick={() => onOpenAthlete(athlete.id, year, semester)} className={`${disp.isPending ? "text-red-500" : "text-blue-400"} font-bold hover:underline`}>{disp.label}</button></td>
+                          <td className="p-1">
+                            <button onClick={() => onOpenAthlete(athlete.id, year, semester)} className="font-bold hover:underline text-left">
+                              <span className={disp.isPending ? "text-red-500" : "text-foreground"}>{n70 || "—"}</span>
+                              {n00 && <span className="text-blue-400"> ({n00})</span>}
+                            </button>
+                          </td>
                           <td className="p-1 font-mono">{athlete.cmPosText}</td>
                           <td className="p-1"><button onClick={() => onOpenClub(slot.club, year, semester)} className="text-gold-deep underline">{slot.club}</button></td>
                         </tr>
