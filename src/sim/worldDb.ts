@@ -53,7 +53,8 @@ const COUNTRY_ISO3_MAP: Record<string, string> = {
   belgica: "BEL", "bélgica": "BEL", suica: "SUI", "suíça": "SUI", austria: "AUT", "áustria": "AUT",
   grecia: "GRE", "grécia": "GRE", turquia: "TUR", russia: "RUS", "rússia": "RUS",
   ucrania: "UKR", "ucrânia": "UKR", polonia: "POL", "polônia": "POL", romenia: "ROU", "romênia": "ROU",
-  servia: "SRB", "sérvia": "SRB", croacia: "CRO", "croácia": "CRO", escocia: "SCO", "escócia": "SCO",
+  servia: "SRB", "sérvia": "SRB", iugoslavia: "YUG", "iugoslávia": "YUG", yugoslavia: "YUG",
+  croacia: "CRO", "croácia": "CRO", escocia: "SCO", "escócia": "SCO",
   dinamarca: "DEN", noruega: "NOR", suecia: "SWE", "suécia": "SWE", bulgaria: "BUL", "bulgária": "BUL",
   hungria: "HUN", israel: "ISR", "republica tcheca": "CZE", "república tcheca": "CZE",
   japao: "JPN", "japão": "JPN", "coreia do sul": "KOR", "coréia do sul": "KOR",
@@ -79,6 +80,7 @@ export interface WorldTransferRow {
   name70s: string;
   name00s: string;
   position: string;
+  rosterGroup?: RosterGroup;
   otherClub: string;
   kind: "definitivo" | "emp." | "VE" | "Base" | "ret. emp." | "devolvido" | "aposentadoria";
 }
@@ -578,7 +580,7 @@ export function clubSemesterRoster(s: State, club: string, year: number, semeste
       } else if (isNewArrival && club !== "(Sem Clube)") {
         transfers.push({
           year, semester, direction: "in", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "",
-          position: ath.cmPosText || ath.sector,
+          position: ath.cmPosText || ath.sector, rosterGroup: rosterGroupOf(ath),
           otherClub: promotedFromBase ? "Base" : isLoanedIn ? (cur.parentClub || realOriginClub || "Base / Livre") : wasLoanedToPrev ? prev!.club : (realOriginClub || "Base / Livre"),
           kind: promotedFromBase ? "Base" : isLoanedIn ? "emp." : wasLoanedToPrev ? "ret. emp." : cur.origin === "VE" ? "VE" : "definitivo",
         });
@@ -590,24 +592,23 @@ export function clubSemesterRoster(s: State, club: string, year: number, semeste
       if (prev && prev.origin === "emp." && prev.parentClub === club && prev.club !== cur.club) {
         transfers.push({
           year, semester, direction: "in", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "",
-          position: ath.cmPosText || ath.sector, otherClub: prev.club, kind: "ret. emp.",
+          position: ath.cmPosText || ath.sector, rosterGroup: rosterGroupOf(ath), otherClub: prev.club, kind: "ret. emp.",
         });
         transfers.push({
           year, semester, direction: "out", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "",
-          position: ath.cmPosText || ath.sector, otherClub: cur.club, kind: "emp.",
+          position: ath.cmPosText || ath.sector, rosterGroup: rosterGroupOf(ath), otherClub: cur.club, kind: "emp.",
         });
       }
     }
 
-    // Clube detentor (ex.: Americano ou Prudentópolis) quando o atleta estava emprestado no semestre anterior e foi negociado para outro clube (ou comprado pelo próprio clube onde estava)
     if (prev && prev.origin === "emp." && prev.parentClub === club && cur && cur.club !== club && cur.parentClub !== club && club !== "(Sem Clube)") {
       transfers.push({
         year, semester, direction: "in", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "",
-        position: ath.cmPosText || ath.sector, otherClub: prev.club, kind: "ret. emp.",
+        position: ath.cmPosText || ath.sector, rosterGroup: rosterGroupOf(ath), otherClub: prev.club, kind: "ret. emp.",
       });
       transfers.push({
         year, semester, direction: "out", athleteId: ath.id, name70s: n70 || "—", name00s: n00 || "",
-        position: ath.cmPosText || ath.sector, otherClub: cur.club || "(Sem Clube)", kind: cur.origin === "emp." ? "emp." : "definitivo",
+        position: ath.cmPosText || ath.sector, rosterGroup: rosterGroupOf(ath), otherClub: cur.club || "(Sem Clube)", kind: cur.origin === "emp." ? "emp." : "definitivo",
       });
     }
 
@@ -616,12 +617,19 @@ export function clubSemesterRoster(s: State, club: string, year: number, semeste
       const retired = !cur;
       transfers.push({
         year, semester, direction: "out", athleteId: ath.id, name70s: p70 || "—", name00s: p00 || "",
-        position: ath.cmPosText || ath.sector,
+        position: ath.cmPosText || ath.sector, rosterGroup: rosterGroupOf(ath),
         otherClub: retired ? "Aposentadoria" : wasLoanedHere ? prev.parentClub! : (cur.club || "(Sem Clube)"),
         kind: retired ? "aposentadoria" : wasLoanedHere ? "devolvido" : cur.origin === "emp." ? "emp." : "definitivo",
       });
     }
   }
+  const SECTOR_ORDER: RosterGroup[] = ["G", "LD", "Z", "LE", "V", "MC", "M", "A"];
+  transfers.sort((a, b) => {
+    const sa = SECTOR_ORDER.indexOf(a.rosterGroup ?? "MC");
+    const sb = SECTOR_ORDER.indexOf(b.rosterGroup ?? "MC");
+    if (sa !== sb) return sa - sb;
+    return (a.name00s || a.name70s).localeCompare(b.name00s || b.name70s, "pt-BR");
+  });
   return { roster, loanedOut, transfers };
 }
 
