@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { playerAge, type Fixture, type Semester, type Sumula } from "@/sim/engine";
 import { useSim } from "@/sim/store";
-import { allKnownClubs, clubDivisionInState, clubLocationInfo, ensureWorldDb, persistWorldDb, saveGlobalSumula, sumulaForFixture } from "@/sim/worldDb";
+import { allKnownClubs, clubDivisionInState, clubLocationInfo, countryCode3, ensureWorldDb, extractOgolId, persistWorldDb, saveGlobalSumula, sumulaForFixture } from "@/sim/worldDb";
 import { AthleteModal } from "./AthleteModal";
 import { ClubModal } from "./ClubModal";
 
@@ -22,8 +22,14 @@ export function WorldNavProvider({ children }: { children: ReactNode }) {
   const [dirOpen, setDirOpen] = useState(false);
   const [dirTab, setDirTab] = useState<"CLUBES" | "ATLETAS">("ATLETAS");
   const [dirQuery, setDirQuery] = useState("");
-  const [colFilter, setColFilter] = useState({ n70: "", n00: "", pos: "", country: "", club: "", status: "ALL" });
-  const [athSort, setAthSort] = useState<{ col: "number" | "name70s" | "name00s" | "age" | "pos" | "country" | "club"; dir: 1 | -1 }>({ col: "name70s", dir: 1 });
+  const [clubCountryFilter, setClubCountryFilter] = useState("ALL");
+  const [clubStateFilter, setClubStateFilter] = useState("ALL");
+  const [clubDivFilter, setClubDivFilter] = useState("ALL");
+  const [athScope, setAthScope] = useState<"ALL" | "SEM">("ALL");
+  const [athYear, setAthYear] = useState<number>(s.season);
+  const [athSem, setAthSem] = useState<Semester>(s.revealed >= 27 ? 2 : 1);
+  const [colFilter, setColFilter] = useState({ n70: "", n00: "", birth: "", pos: "", country: "", club: "", ogolId: "", status: "ALL" });
+  const [athSort, setAthSort] = useState<{ col: "number" | "name70s" | "name00s" | "age" | "pos" | "country" | "club" | "ogolId"; dir: 1 | -1 }>({ col: "name70s", dir: 1 });
 
   const openClub = (club: string, year?: number, semester?: Semester, tab?: string) => {
     setDirOpen(false);
@@ -57,42 +63,76 @@ export function WorldNavProvider({ children }: { children: ReactNode }) {
 
       {dirOpen && (() => {
         const wdb = ensureWorldDb(s);
-        const curSem: Semester = s.revealed >= 27 ? 2 : 1;
         const toggleAthSort = (col: typeof athSort.col) =>
           setAthSort((p) => (p.col === col ? { col, dir: p.dir === 1 ? -1 : 1 } : { col, dir: 1 }));
 
+        const dirYears = Array.from({ length: 31 }, (_, i) => 2000 + i);
+
+        const slotForScope = (a: typeof wdb.athletes[number]) => {
+          const exact = a.career.find((c) => c.year === athYear && c.semester === athSem);
+          if (exact) return exact;
+          const prior = [...a.career]
+            .filter((c) => c.year < athYear || (c.year === athYear && c.semester < athSem))
+            .sort((x, y) => y.year - x.year || y.semester - x.semester)[0];
+          if (!prior || !a.career.some((c) => c.year >= athYear)) return undefined;
+          return prior;
+        };
+
         const athleteRows = wdb.athletes
           .map((a) => {
-            const latest = [...a.career].sort((x, y) => y.year - x.year || y.semester - x.semester)[0];
-            const n70 = a.name70s || "";
-            const n00 = a.name00s || "";
-            const age = playerAge(a.birthYear, s.season, curSem);
-            const clubName = latest?.club || "Sem clube";
-            const isLoaned = latest?.origin === "emp.";
+            const semSlot = athScope === "SEM" ? slotForScope(a) : undefined;
+            if (athScope === "SEM" && !semSlot) return null;
+            const n70 = (semSlot?.paralelo70s ?? a.name70s) || "";
+            const n00 = (semSlot?.paralelo00s ?? a.name00s) || "";
+            const age = playerAge(a.birthYear, athYear, athSem);
+            const shirtNum = semSlot?.number ?? a.number ?? 0;
+            const clubName = semSlot?.club || "(Sem Clube)";
+            const isLoaned = semSlot?.origin === "emp.";
             const isPending = !n00.trim();
-            return { a, n70, n00, age, clubName, isLoaned, isPending };
+            const countryIso3 = countryCode3(a.country);
+            const ogolId = a.ogolId || extractOgolId(a.ogolUrl) || "—";
+            return { a, n70, n00, age, shirtNum, clubName, isLoaned, isPending, countryIso3, ogolId };
           })
+          .filter((r): r is NonNullable<typeof r> => Boolean(r))
           .filter((r) => {
             if (colFilter.n70 && !r.n70.toLowerCase().includes(colFilter.n70.toLowerCase())) return false;
             if (colFilter.n00 && !r.n00.toLowerCase().includes(colFilter.n00.toLowerCase())) return false;
+            if (athScope === "ALL" && colFilter.birth && !String(r.a.birthYear).includes(colFilter.birth.trim())) return false;
             if (colFilter.pos && !r.a.cmPosText.toLowerCase().includes(colFilter.pos.toLowerCase())) return false;
-            if (colFilter.country && !r.a.country.toLowerCase().includes(colFilter.country.toLowerCase())) return false;
-            if (colFilter.club && !r.clubName.toLowerCase().includes(colFilter.club.toLowerCase())) return false;
+            if (colFilter.country && !r.countryIso3.toLowerCase().includes(colFilter.country.toLowerCase()) && !r.a.country.toLowerCase().includes(colFilter.country.toLowerCase())) return false;
+            if (athScope === "SEM" && colFilter.club && !r.clubName.toLowerCase().includes(colFilter.club.toLowerCase())) return false;
+            if (athScope === "ALL" && colFilter.ogolId && !r.ogolId.includes(colFilter.ogolId.trim())) return false;
             if (colFilter.status === "PENDENTE" && !r.isPending) return false;
             if (colFilter.status === "COMPLETO" && r.isPending) return false;
-            if (colFilter.status === "EMPRESTADO" && !r.isLoaned) return false;
             return true;
           })
           .sort((x, y) => {
             const d = athSort.dir;
-            if (athSort.col === "number") return (x.a.number - y.a.number) * d;
-            if (athSort.col === "age") return (x.age - y.age) * d;
+            if (athSort.col === "number") return (x.shirtNum - y.shirtNum) * d;
+            if (athSort.col === "age") return (athScope === "SEM" ? x.age - y.age : x.a.birthYear - y.a.birthYear) * d;
             if (athSort.col === "name70s") return x.n70.localeCompare(y.n70, "pt-BR") * d;
             if (athSort.col === "name00s") return x.n00.localeCompare(y.n00, "pt-BR") * d;
             if (athSort.col === "pos") return x.a.cmPosText.localeCompare(y.a.cmPosText, "pt-BR") * d;
-            if (athSort.col === "country") return x.a.country.localeCompare(y.a.country, "pt-BR") * d;
+            if (athSort.col === "country") return x.countryIso3.localeCompare(y.countryIso3, "pt-BR") * d;
+            if (athSort.col === "ogolId") return x.ogolId.localeCompare(y.ogolId, "pt-BR") * d;
             return x.clubName.localeCompare(y.clubName, "pt-BR") * d;
           });
+
+        const enrichedClubs = knownClubs.map((c) => {
+          const loc = clubLocationInfo(c, s);
+          const div = clubDivisionInState(s, c);
+          return { name: c, country: loc.country, state: loc.state, division: div };
+        });
+        const clubCountries = [...new Set(enrichedClubs.map((x) => x.country))].sort();
+        const clubStates = [...new Set(enrichedClubs.filter((x) => clubCountryFilter === "ALL" || x.country === clubCountryFilter).map((x) => x.state))].sort();
+        const clubDivisions = [...new Set(enrichedClubs.map((x) => x.division))].sort();
+        const filteredClubs = enrichedClubs.filter((x) => {
+          if (dirQuery.trim() && !x.name.toLowerCase().includes(dirQuery.trim().toLowerCase())) return false;
+          if (clubCountryFilter !== "ALL" && x.country !== clubCountryFilter) return false;
+          if (clubStateFilter !== "ALL" && x.state !== clubStateFilter) return false;
+          if (clubDivFilter !== "ALL" && x.division !== clubDivFilter) return false;
+          return true;
+        });
 
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3" onClick={() => setDirOpen(false)}>
@@ -110,91 +150,135 @@ export function WorldNavProvider({ children }: { children: ReactNode }) {
               </div>
 
               {dirTab === "CLUBES" ? (
-                <>
-                  <div className="flex flex-wrap gap-2">
-                    <input className="field flex-1" placeholder="Buscar clube (Brasil ou Exterior)..." value={dirQuery} onChange={(e) => setDirQuery(e.target.value)} />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const header = "Clube;Pais;Continente;Estado;Divisao";
-                        const rows = knownClubs.map((c) => {
-                          const loc = clubLocationInfo(c, s);
-                          const div = clubDivisionInState(s, c);
-                          return `${c};${loc.country};${loc.continent};${loc.state};${div}`;
-                        });
-                        const csv = "\uFEFF" + [header, ...rows].join("\n");
-                        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-                        const a = document.createElement("a");
-                        a.href = url;
-                        a.download = `clubes-cadastrados-${s.season}.csv`;
-                        a.click();
-                        URL.revokeObjectURL(url);
-                      }}
-                      className="btn text-xs"
-                    >
-                      Exportar Clubes (CSV)
-                    </button>
-                    <button onClick={() => openClub("(Sem Clube)")} className="btn btn-gold text-xs">Atletas Sem Clube (Ano/Semestre)</button>
+                <div className="space-y-2 text-xs">
+                  <div className="grid gap-2 sm:grid-cols-4">
+                    <input className="field py-1" placeholder="Nome do clube..." value={dirQuery} onChange={(e) => setDirQuery(e.target.value)} />
+                    <select className="field py-1" value={clubCountryFilter} onChange={(e) => { setClubCountryFilter(e.target.value); setClubStateFilter("ALL"); }}>
+                      <option value="ALL">Todos os Países</option>
+                      {clubCountries.map((ct) => <option key={ct} value={ct}>{ct}</option>)}
+                    </select>
+                    <select className="field py-1" value={clubStateFilter} onChange={(e) => setClubStateFilter(e.target.value)}>
+                      <option value="ALL">Todos Estados (UF)</option>
+                      {clubStates.map((st) => <option key={st} value={st}>{st}</option>)}
+                    </select>
+                    <select className="field py-1" value={clubDivFilter} onChange={(e) => setClubDivFilter(e.target.value)}>
+                      <option value="ALL">Todas Divisões</option>
+                      {clubDivisions.map((dv) => <option key={dv} value={dv}>{dv}</option>)}
+                    </select>
                   </div>
-                  <div className="grid max-h-96 gap-1.5 overflow-y-auto sm:grid-cols-3 text-xs">
-                    {knownClubs
-                      .filter((c) => c.toLowerCase().includes(dirQuery.trim().toLowerCase()))
-                      .slice(0, 120)
-                      .map((c) => (
-                        <button key={c} onClick={() => openClub(c)} className="rounded border border-border/60 px-2.5 py-1.5 text-left font-semibold hover:bg-muted/40">
-                          {c}
-                        </button>
-                      ))}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Exibindo <strong>{filteredClubs.length}</strong> clubes</span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const header = "Clube;Pais;Continente;Estado;Divisao";
+                          const rows = knownClubs.map((c) => {
+                            const loc = clubLocationInfo(c, s);
+                            const div = clubDivisionInState(s, c);
+                            return `${c};${loc.country};${loc.continent};${loc.state};${div}`;
+                          });
+                          const csv = "\uFEFF" + [header, ...rows].join("\n");
+                          const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = `clubes-cadastrados-${s.season}.csv`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }}
+                        className="btn py-1 text-xs"
+                      >
+                        Exportar Clubes (CSV)
+                      </button>
+                      <button onClick={() => openClub("(Sem Clube)")} className="btn btn-gold py-1 text-xs">Atletas Sem Clube (Ano/Semestre)</button>
+                    </div>
                   </div>
-                </>
+                  <div className="grid max-h-96 gap-1.5 overflow-y-auto sm:grid-cols-3">
+                    {filteredClubs.slice(0, 150).map((item) => (
+                      <button key={item.name} onClick={() => openClub(item.name)} className="rounded border border-border/60 px-2.5 py-1.5 text-left hover:bg-muted/40">
+                        <div className="font-semibold">{item.name}</div>
+                        <div className="text-[10px] text-muted-foreground">{item.country} · {item.state} · {item.division}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ) : (
                 <div className="space-y-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-muted-foreground">Exibindo <strong>{athleteRows.length}</strong> de {wdb.athletes.length} atletas · Clique nos cabeçalhos para ordenar</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-muted-foreground">Exibindo <strong>{athleteRows.length}</strong> de {wdb.athletes.length} atletas</span>
+                      <select className="field w-auto py-1" value={athScope} onChange={(e) => setAthScope(e.target.value as "ALL" | "SEM")}>
+                        <option value="ALL">Visão Geral (Cadastro)</option>
+                        <option value="SEM">Por Ano / Semestre</option>
+                      </select>
+                      {athScope === "SEM" && (
+                        <>
+                          <select className="field w-auto py-1" value={athYear} onChange={(e) => setAthYear(Number(e.target.value))}>
+                            {dirYears.map((y) => <option key={y} value={y}>{y}</option>)}
+                          </select>
+                          <select className="field w-auto py-1" value={athSem} onChange={(e) => setAthSem(Number(e.target.value) as Semester)}>
+                            <option value={1}>1º Sem</option>
+                            <option value={2}>2º Sem</option>
+                          </select>
+                        </>
+                      )}
+                    </div>
                     <select className="field w-auto py-1" value={colFilter.status} onChange={(e) => setColFilter((f) => ({ ...f, status: e.target.value }))}>
                       <option value="ALL">Todos os status</option>
                       <option value="PENDENTE">Paralelo pendente (Vermelho)</option>
                       <option value="COMPLETO">Paralelo completo (Branco)</option>
-                      <option value="EMPRESTADO">Emprestado (Azul)</option>
                     </select>
                   </div>
-                  <div className="overflow-x-auto max-h-[65vh]">
-                    <table className="w-full min-w-[760px]">
+                  <div className="max-h-[65vh] overflow-y-auto">
+                    <table className="w-full table-fixed">
                       <thead>
                         <tr className="border-b border-border text-left text-muted-foreground">
-                          <th className="p-1 cursor-pointer" onClick={() => toggleAthSort("number")}>Nº</th>
-                          <th className="p-1 cursor-pointer" onClick={() => toggleAthSort("name70s")}>Nome 70s</th>
-                          <th className="p-1 cursor-pointer" onClick={() => toggleAthSort("name00s")}>Nome 00s</th>
-                          <th className="p-1 cursor-pointer" onClick={() => toggleAthSort("age")}>Idade</th>
-                          <th className="p-1 cursor-pointer" onClick={() => toggleAthSort("pos")}>Posição</th>
-                          <th className="p-1 cursor-pointer" onClick={() => toggleAthSort("country")}>País</th>
-                          <th className="p-1 cursor-pointer" onClick={() => toggleAthSort("club")}>Clube</th>
-                          <th className="p-1 text-center">Excluir</th>
+                          {athScope === "SEM" && <th className="w-11 p-1 cursor-pointer" onClick={() => toggleAthSort("number")}>Nº</th>}
+                          <th className="w-[24%] p-1 cursor-pointer" onClick={() => toggleAthSort("name70s")}>Nome 70s</th>
+                          <th className="w-[24%] p-1 cursor-pointer" onClick={() => toggleAthSort("name00s")}>Nome 00s</th>
+                          <th className="w-16 p-1 cursor-pointer" onClick={() => toggleAthSort("age")}>{athScope === "SEM" ? "Idade" : "Nasc."}</th>
+                          <th className="w-20 p-1 cursor-pointer" onClick={() => toggleAthSort("pos")}>Posição</th>
+                          <th className="w-14 p-1 cursor-pointer" onClick={() => toggleAthSort("country")}>País</th>
+                          {athScope === "SEM" ? (
+                            <th className="p-1 cursor-pointer" onClick={() => toggleAthSort("club")}>Clube</th>
+                          ) : (
+                            <th className="w-24 p-1 cursor-pointer" onClick={() => toggleAthSort("ogolId")}>ID Ogol</th>
+                          )}
+                          <th className="w-12 p-1 text-center">Excluir</th>
                         </tr>
                         <tr className="border-b border-border bg-muted/20">
-                          <th className="p-1"></th>
-                          <th className="p-1"><input className="field py-0.5 text-[11px]" placeholder="Filtrar 70s..." value={colFilter.n70} onChange={(e) => setColFilter((f) => ({ ...f, n70: e.target.value }))} /></th>
-                          <th className="p-1"><input className="field py-0.5 text-[11px]" placeholder="Filtrar 00s..." value={colFilter.n00} onChange={(e) => setColFilter((f) => ({ ...f, n00: e.target.value }))} /></th>
-                          <th className="p-1"></th>
-                          <th className="p-1"><input className="field py-0.5 text-[11px]" placeholder="Pos..." value={colFilter.pos} onChange={(e) => setColFilter((f) => ({ ...f, pos: e.target.value }))} /></th>
-                          <th className="p-1"><input className="field py-0.5 text-[11px]" placeholder="País..." value={colFilter.country} onChange={(e) => setColFilter((f) => ({ ...f, country: e.target.value }))} /></th>
-                          <th className="p-1"><input className="field py-0.5 text-[11px]" placeholder="Clube..." value={colFilter.club} onChange={(e) => setColFilter((f) => ({ ...f, club: e.target.value }))} /></th>
+                          {athScope === "SEM" && <th className="p-1"></th>}
+                          <th className="p-1"><input className="field w-full py-0.5 text-[11px]" placeholder="Filtrar 70s..." value={colFilter.n70} onChange={(e) => setColFilter((f) => ({ ...f, n70: e.target.value }))} /></th>
+                          <th className="p-1"><input className="field w-full py-0.5 text-[11px]" placeholder="Filtrar 00s..." value={colFilter.n00} onChange={(e) => setColFilter((f) => ({ ...f, n00: e.target.value }))} /></th>
+                          <th className="p-1">{athScope === "ALL" && <input className="field w-full py-0.5 text-[11px]" placeholder="Ano..." value={colFilter.birth} onChange={(e) => setColFilter((f) => ({ ...f, birth: e.target.value }))} />}</th>
+                          <th className="p-1"><input className="field w-full py-0.5 text-[11px]" placeholder="Pos..." value={colFilter.pos} onChange={(e) => setColFilter((f) => ({ ...f, pos: e.target.value }))} /></th>
+                          <th className="p-1"><input className="field w-full py-0.5 text-[11px]" placeholder="País..." value={colFilter.country} onChange={(e) => setColFilter((f) => ({ ...f, country: e.target.value }))} /></th>
+                          {athScope === "SEM" ? (
+                            <th className="p-1"><input className="field w-full py-0.5 text-[11px]" placeholder="Clube..." value={colFilter.club} onChange={(e) => setColFilter((f) => ({ ...f, club: e.target.value }))} /></th>
+                          ) : (
+                            <th className="p-1"><input className="field w-full py-0.5 text-[11px]" placeholder="ID..." value={colFilter.ogolId} onChange={(e) => setColFilter((f) => ({ ...f, ogolId: e.target.value }))} /></th>
+                          )}
                           <th className="p-1"></th>
                         </tr>
                       </thead>
 
                       <tbody>
-                        {athleteRows.map(({ a, n70, n00, age, clubName, isLoaned, isPending }) => {
-                          const color = isLoaned ? "text-blue-400 font-bold" : isPending ? "text-red-500 font-bold" : "font-semibold";
+                        {athleteRows.map(({ a, n70, n00, age, shirtNum, clubName, isLoaned, isPending, countryIso3, ogolId }) => {
+                          const color70 = isPending ? "text-red-500 font-bold" : "font-semibold";
+                          const color00 = athScope === "SEM" && isLoaned ? "text-blue-400 font-bold" : "";
                           return (
                             <tr key={a.id} className="border-b border-border/40 hover:bg-muted/30">
-                              <td className="p-1 font-mono">{a.number}</td>
-                              <td className="p-1"><button onClick={() => openAthlete(a.id)} className={`hover:underline text-left ${color}`}>{n70 || "—"}</button></td>
-                              <td className="p-1"><button onClick={() => openAthlete(a.id)} className="hover:underline text-left">{n00 || "—"}</button></td>
-                              <td className="p-1">{age}</td>
-                              <td className="p-1 font-mono">{a.cmPosText}</td>
-                              <td className="p-1">{a.country}</td>
-                              <td className="p-1">{clubName !== "Sem clube" ? <button onClick={() => openClub(clubName)} className="text-primary hover:underline">{clubName}</button> : clubName}</td>
+                              {athScope === "SEM" && <td className="p-1 font-mono">{shirtNum > 0 ? shirtNum : "—"}</td>}
+                              <td className="p-1 truncate"><button onClick={() => openAthlete(a.id, athScope === "SEM" ? athYear : undefined, athScope === "SEM" ? athSem : undefined)} className={`hover:underline text-left truncate max-w-full ${color70}`}>{n70 || "—"}</button></td>
+                              <td className="p-1 truncate"><button onClick={() => openAthlete(a.id, athScope === "SEM" ? athYear : undefined, athScope === "SEM" ? athSem : undefined)} className={`hover:underline text-left truncate max-w-full ${color00}`}>{n00 || "—"}</button></td>
+                              <td className="p-1 font-mono">{athScope === "SEM" ? age : a.birthYear}</td>
+                              <td className="p-1 font-mono truncate">{a.cmPosText}</td>
+                              <td className="p-1 font-mono">{countryIso3}</td>
+                              {athScope === "SEM" ? (
+                                <td className="p-1 truncate">{clubName !== "(Sem Clube)" ? <button onClick={() => openClub(clubName, athYear, athSem)} className="text-primary hover:underline truncate max-w-full">{clubName}</button> : clubName}</td>
+                              ) : (
+                                <td className="p-1 font-mono text-muted-foreground">{ogolId}</td>
+                              )}
                               <td className="p-1 text-center">
                                 <button
                                   type="button"
