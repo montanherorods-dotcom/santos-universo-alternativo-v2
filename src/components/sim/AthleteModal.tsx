@@ -6,7 +6,7 @@ import {
 } from "@/sim/ogolParser";
 import { useSim } from "@/sim/store";
 import {
-  allKnownClubs, clubDivisionInState, clubLocationInfo, ensureWorldDb, formatCmPosition, persistWorldDb, rosterGroupOf, suggestRosterGroup,
+  allKnownClubs, clubDivisionInState, clubLocationInfo, countryCode3, ensureWorldDb, formatCmPosition, persistWorldDb, rosterGroupOf, suggestRosterGroup,
   type CmLine, type CmSide, type RosterGroup, type WorldAthlete, type WorldCareerSlot,
 } from "@/sim/worldDb";
 
@@ -188,7 +188,7 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
         <div className="flex items-center justify-between border-b border-border pb-2">
           <div>
             <h2 className="text-lg font-bold uppercase text-gold-deep">{titleName}</h2>
-            <p className="text-xs text-muted-foreground">{formatCmPosition(cmLines, cmSides) || "Sem posição"} · {country} · Nasc. {birthYear} ({ageNow} anos em {refYear}/{refSem}º sem.)</p>
+            <p className="text-xs text-muted-foreground">{formatCmPosition(cmLines, cmSides) || "Sem posição"} · {countryCode3(country)} · Nasc. {birthYear} ({ageNow} anos em {refYear}/{refSem}º sem.)</p>
           </div>
           <button onClick={onClose} className="btn py-1 text-xs">Fechar</button>
         </div>
@@ -259,18 +259,22 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
           </label>
           <label className="space-y-1"><span className="font-semibold">Ano Nascimento (+30)</span><input type="number" className="field" value={birthYear} onChange={(e) => setBirthYear(Number(e.target.value) || 1980)} /></label>
           <label className="space-y-1"><span className="font-semibold">País Nascimento</span><input className="field" value={country} onChange={(e) => setCountry(e.target.value)} /></label>
-          <div className="space-y-1">
-            <span className="font-semibold block">Posição CM ({formatCmPosition(cmLines, cmSides) || "—"})</span>
-            <div className="flex flex-wrap gap-1">
-              {LINES.map((l) => <button key={l} type="button" onClick={() => toggleLine(l)} className={`px-2 py-0.5 rounded border text-[11px] font-bold ${cmLines.includes(l) ? "bg-gold-deep text-black border-gold-deep" : "border-border"}`}>{l}</button>)}
-              <span className="mx-1 text-muted-foreground">//</span>
-              {SIDES.map((sd) => <button key={sd} type="button" onClick={() => toggleSide(sd)} className={`px-2 py-0.5 rounded border text-[11px] font-bold ${cmSides.includes(sd) ? "bg-primary text-primary-foreground border-primary" : "border-border"}`}>{sd}</button>)}
+          <div className="sm:col-span-2 grid gap-3 sm:grid-cols-2 items-start">
+            <div className="space-y-1">
+              <span className="font-semibold block">Posição CM</span>
+              <div className="flex flex-wrap items-center gap-1">
+                {LINES.map((l) => <button key={l} type="button" onClick={() => toggleLine(l)} className={`px-2 py-0.5 rounded border text-[11px] font-bold ${cmLines.includes(l) ? "bg-gold-deep text-black border-gold-deep" : "border-border"}`}>{l}</button>)}
+                <span className="mx-0.5 text-muted-foreground">//</span>
+                {SIDES.map((sd) => <button key={sd} type="button" onClick={() => toggleSide(sd)} className={`px-2 py-0.5 rounded border text-[11px] font-bold ${cmSides.includes(sd) ? "bg-primary text-primary-foreground border-primary" : "border-border"}`}>{sd}</button>)}
+              </div>
             </div>
-            <div className="pt-1 flex flex-wrap items-center gap-1">
-              <span className="text-[11px] text-muted-foreground mr-1">Setor Elenco:</span>
-              {ROSTER_GROUPS.map((rg) => (
-                <button key={rg} type="button" onClick={() => setRosterGroup(rg)} className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${rosterGroup === rg ? "bg-emerald-600 text-white border-emerald-600" : "border-border"}`}>{rg}</button>
-              ))}
+            <div className="space-y-1">
+              <span className="font-semibold block">Setor Elenco</span>
+              <div className="flex flex-wrap items-center gap-1">
+                {ROSTER_GROUPS.map((rg) => (
+                  <button key={rg} type="button" onClick={() => setRosterGroup(rg)} className={`px-2 py-0.5 rounded border text-[11px] font-bold ${rosterGroup === rg ? "bg-emerald-600 text-white border-emerald-600" : "border-border"}`}>{rg}</button>
+                ))}
+              </div>
             </div>
           </div>
         </section>
@@ -346,7 +350,20 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
                   <button type="button" onClick={() => setClubPicker(null)} className="btn py-1 text-xs">Fechar Busca</button>
                 </div>
               <div className="grid gap-2 sm:grid-cols-4">
-                <input className="field py-1" placeholder="Nome do clube..." value={clubPicker.query} onChange={(e) => setClubPicker({ ...clubPicker, query: e.target.value })} />
+                <input
+                  autoFocus
+                  className="field py-1"
+                  placeholder="Nome do clube..."
+                  value={clubPicker.query}
+                  onChange={(e) => setClubPicker({ ...clubPicker, query: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && filtered.length === 1) {
+                      e.preventDefault();
+                      updateSlot(clubPicker.rowIdx, { [clubPicker.field]: filtered[0]!.name });
+                      setClubPicker(null);
+                    }
+                  }}
+                />
                 <select className="field py-1" value={clubPicker.country} onChange={(e) => setClubPicker({ ...clubPicker, country: e.target.value, state: "ALL" })}>
                   <option value="ALL">Todos os Países</option>
                   {countries.map((ct) => <option key={ct} value={ct}>{ct}</option>)}
