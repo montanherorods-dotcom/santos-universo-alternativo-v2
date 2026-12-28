@@ -43,6 +43,34 @@ export function extractOgolId(url?: string): string {
   return m ? m[1]! : "";
 }
 
+const COUNTRY_ISO3_MAP: Record<string, string> = {
+  brasil: "BRA", brazil: "BRA", argentina: "ARG", uruguai: "URU", uruguay: "URU",
+  paraguai: "PAR", paraguay: "PAR", chile: "CHI", colombia: "COL", "colômbia": "COL",
+  peru: "PER", equador: "ECU", ecuador: "ECU", bolivia: "BOL", "bolívia": "BOL",
+  venezuela: "VEN", mexico: "MEX", "méxico": "MEX", "estados unidos": "USA", eua: "USA",
+  portugal: "POR", espanha: "ESP", spain: "ESP", italia: "ITA", "itália": "ITA",
+  franca: "FRA", "frança": "FRA", inglaterra: "ENG", alemanha: "GER", holanda: "NED",
+  belgica: "BEL", "bélgica": "BEL", suica: "SUI", "suíça": "SUI", austria: "AUT", "áustria": "AUT",
+  grecia: "GRE", "grécia": "GRE", turquia: "TUR", russia: "RUS", "rússia": "RUS",
+  ucrania: "UKR", "ucrânia": "UKR", polonia: "POL", "polônia": "POL", romenia: "ROU", "romênia": "ROU",
+  servia: "SRB", "sérvia": "SRB", croacia: "CRO", "croácia": "CRO", escocia: "SCO", "escócia": "SCO",
+  dinamarca: "DEN", noruega: "NOR", suecia: "SWE", "suécia": "SWE", bulgaria: "BUL", "bulgária": "BUL",
+  hungria: "HUN", israel: "ISR", "republica tcheca": "CZE", "república tcheca": "CZE",
+  japao: "JPN", "japão": "JPN", "coreia do sul": "KOR", "coréia do sul": "KOR",
+  "arabia saudita": "KSA", "arábia saudita": "KSA", "emirados arabes": "UAE", "emirados árabes": "UAE",
+  catar: "QAT", qatar: "QAT", camaroes: "CMR", "camarões": "CMR", nigeria: "NGA", "nigéria": "NGA",
+  gana: "GHA", "costa do marfim": "CIV", senegal: "SEN", marrocos: "MAR", egito: "EGY",
+  "africa do sul": "RSA", "áfrica do sul": "RSA", australia: "AUS", "austrália": "AUS",
+};
+
+export function countryCode3(country?: string): string {
+  const clean = (country ?? "").trim();
+  if (!clean || clean === "—") return "—";
+  if (/^[A-Za-z]{3}$/.test(clean)) return clean.toUpperCase();
+  const key = clean.toLowerCase();
+  return COUNTRY_ISO3_MAP[key] ?? clean.slice(0, 3).toUpperCase();
+}
+
 export interface WorldTransferRow {
   year: number;
   semester: Semester;
