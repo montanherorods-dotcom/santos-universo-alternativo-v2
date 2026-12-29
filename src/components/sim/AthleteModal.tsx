@@ -6,7 +6,7 @@ import {
 } from "@/sim/ogolParser";
 import { useSim } from "@/sim/store";
 import {
-  allKnownClubs, clubDivisionInState, clubLocationInfo, countryCode3, ensureWorldDb, formatCmPosition, persistWorldDb, rosterGroupOf, suggestRosterGroup,
+  allKnownClubs, clubDivisionInState, clubLocationInfo, countryCode3, ensureWorldDb, extractOgolId, formatCmPosition, persistWorldDb, rosterGroupOf, suggestRosterGroup,
   type CmLine, type CmSide, type RosterGroup, type WorldAthlete, type WorldCareerSlot,
 } from "@/sim/worldDb";
 
@@ -44,6 +44,7 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
 
 
   const [ogolUrl, setOgolUrl] = useState(existing?.ogolUrl ?? "");
+  const [ogolId, setOgolId] = useState(existing?.ogolId ?? "");
   const [loadingOgol, setLoadingOgol] = useState(false);
   const [ogolError, setOgolError] = useState("");
   const [unmatched, setUnmatched] = useState<ParsedCareerRow[]>([]);
@@ -67,6 +68,8 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
     setLoadingOgol(true);
     setOgolError("");
     try {
+      const extractedId = extractOgolId(ogolUrl);
+      if (extractedId) setOgolId(extractedId);
       const html = await fetchOgolHtml(ogolUrl);
       const parsed = parseOgolAthleteHtml(s, html, refYear, true);
       const next70 = name70s || parsed.name;
@@ -163,15 +166,17 @@ export function AthleteModal({ athleteId, initialYear, initialSemester, onClose,
 
     update((d) => {
       const db = ensureWorldDb(d);
+      const finalOgolId = ogolId || existing?.ogolId || extractOgolId(ogolUrl);
       const record: WorldAthlete = {
         id: athleteId,
-        ...(existing?.ogolId ? { ogolId: existing.ogolId } : {}),
+        ...(finalOgolId ? { ogolId: finalOgolId } : {}),
         name70s: name70s.trim(), name00s: name00s.trim(),
         number, birthYear, country: country.trim() || "Brasil",
         sector, rosterGroup, cmLines, cmSides, cmPosText,
         ...(ogolUrl.trim() && ogolUrl.trim().length <= 300 ? { ogolUrl: ogolUrl.trim() } : {}),
         career: cleanCareer,
       };
+      if (finalOgolId) db.ogolAthleteMap[finalOgolId] = athleteId;
       const idx = db.athletes.findIndex((a) => a.id === athleteId);
       if (idx >= 0) db.athletes[idx] = record;
       else db.athletes.push(record);
