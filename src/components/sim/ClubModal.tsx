@@ -93,43 +93,38 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
         const db = ensureWorldDb(d);
         for (const p of parsed.players) {
           const oid = extractOgolId(p.ogolUrl);
-          let ath = oid
-            ? db.athletes.find((a) => a.ogolId === oid || db.ogolAthleteMap[oid] === a.id)
-            : undefined;
-          if (!ath) {
-            ath = {
-              id: crypto.randomUUID(),
-              ...(oid ? { ogolId: oid } : {}),
-              name70s: p.name,
-              name00s: "",
-              number: p.number,
-              birthYear: p.birthYear,
-              country: p.country,
-              sector: sectorFromCmLines(p.cmLines),
-              cmLines: p.cmLines,
-              cmSides: p.cmSides,
-              cmPosText: p.cmPosText,
-              ...(p.ogolUrl ? { ogolUrl: p.ogolUrl } : {}),
-              career: [],
-            };
-            db.athletes.push(ath);
-          } else {
-            if (oid && !ath.ogolId) ath.ogolId = oid;
-          }
-          if (oid) db.ogolAthleteMap[oid] = ath.id;
-          const idx = ath.career.findIndex((c) => c.year === year && c.semester === semester);
-          if (idx >= 0 && ath.career[idx]!.club !== club) continue;
-          const prevClubSlot = [...ath.career]
-            .filter((c) => c.club === club && (c.year < year || (c.year === year && c.semester < semester)))
-            .sort((a, b) => b.year - a.year || b.semester - a.semester)[0];
-          const keptNumber = idx >= 0
-            ? (ath.career[idx]!.number ?? 0)
-            : prevClubSlot
-              ? (prevClubSlot.number ?? 0)
-              : 0;
-          const slot = { year, semester, club, number: keptNumber, paralelo70s: ath.name70s, paralelo00s: ath.name00s, origin: p.isLoaned ? ("emp." as const) : ("" as const), j: 0, g: 0 };
-          if (idx >= 0) ath.career[idx] = { ...ath.career[idx]!, ...slot };
-          else ath.career.push(slot);
+          const existsInDatabase = oid
+            ? db.athletes.some((a) => a.ogolId === oid || db.ogolAthleteMap[oid] === a.id)
+            : false;
+          if (existsInDatabase) continue;
+
+          const newAth: WorldAthlete = {
+            id: crypto.randomUUID(),
+            ...(oid ? { ogolId: oid } : {}),
+            name70s: p.name,
+            name00s: "",
+            number: 0,
+            birthYear: p.birthYear,
+            country: p.country,
+            sector: sectorFromCmLines(p.cmLines),
+            cmLines: p.cmLines,
+            cmSides: p.cmSides,
+            cmPosText: p.cmPosText,
+            ...(p.ogolUrl ? { ogolUrl: p.ogolUrl } : {}),
+            career: [{
+              year,
+              semester,
+              club,
+              number: 0,
+              paralelo70s: p.name,
+              paralelo00s: "",
+              origin: p.isLoaned ? ("emp." as const) : ("" as const),
+              j: 0,
+              g: 0,
+            }],
+          };
+          if (oid) db.ogolAthleteMap[oid] = newAth.id;
+          db.athletes.push(newAth);
         }
         persistWorldDb(db);
       });
