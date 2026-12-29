@@ -151,8 +151,10 @@ export function parseOgolClubHtml(s: State, html: string, targetYear: number, is
 
     const href = link.getAttribute("href") ?? "";
     const name = (link.textContent ?? "").replace(/\s+/g, " ").trim();
-    if (!name || name.length < 2 || /^\d+$/.test(name) || seen.has(name.toLowerCase())) return;
-    seen.add(name.toLowerCase());
+    const idMatch = href.match(/[?&]id=(\d+)/i) ?? href.match(/\/(\d{4,})(?:[/?#]|$)/);
+    const dedupKey = idMatch ? `id:${idMatch[1]}` : `name:${name.toLowerCase()}`;
+    if (!name || name.length < 2 || /^\d+$/.test(name) || seen.has(dedupKey)) return;
+    seen.add(dedupKey);
 
     const card = link.closest("tr, .player, .entity, .zz-tpl-row, li, dd, .staff") ?? link.parentElement?.parentElement ?? link.parentElement!;
     const cardText = (card.textContent ?? "").replace(/\s+/g, " ").trim();
