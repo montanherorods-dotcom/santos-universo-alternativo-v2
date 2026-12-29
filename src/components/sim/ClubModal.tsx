@@ -93,8 +93,9 @@ export function ClubModal({ club, initialYear, initialSemester, initialTab, onCl
         const db = ensureWorldDb(d);
         for (const p of parsed.players) {
           const oid = extractOgolId(p.ogolUrl);
-          let ath = (oid ? db.athletes.find((a) => a.ogolId === oid || db.ogolAthleteMap[oid] === a.id) : undefined)
-            ?? db.athletes.find((a) => a.name70s.toLowerCase() === p.name.toLowerCase() || a.name00s.toLowerCase() === p.name.toLowerCase());
+          let ath = oid
+            ? db.athletes.find((a) => a.ogolId === oid || db.ogolAthleteMap[oid] === a.id)
+            : undefined;
           if (!ath) {
             ath = {
               id: crypto.randomUUID(),
